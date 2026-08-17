@@ -42,6 +42,7 @@ SOURCE_COLORS = {
     "Comeet":     "#f97316",
     "Ashby":      "#7c3aed",
     "Workable":   "#0056f2",
+    "Adam Total": "#0891b2",
 }
 
 CENTER_CITIES = [
@@ -169,7 +170,7 @@ def _save_first_seen(data: dict) -> None:
 
 _SOURCE_PRIORITY = {name: i for i, name in enumerate([
     "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable",
-    "AllJobs", "JobMaster", "Drushim", "LinkedIn",
+    "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn",
 ])}
 
 
@@ -619,6 +620,61 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
         return []
 
 
+# ── Adam Total scraper ────────────────────────────────────────────────────────
+# Israeli multi-tenant ATS used by large non-tech employers (Harel Insurance,
+# CBC Israel/Coca-Cola, etc). No public JSON API — server-rendered HTML per
+# tenant token. Company name isn't reliably in the page (varies by tenant), so
+# it's passed in alongside the token.
+ADAMTOTAL_BOARDS = [
+    ("6675d401-0dee-428a-a776-5d41885d16b0-harel", "Harel Insurance and Finance Group"),
+    ("4fiBEcF763Em2UKTVQ4OPb1hiX9SxJtoMHssWX", "CBC Israel (Coca-Cola)"),
+]
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_adamtotal(token: str, company_name: str) -> list[dict]:
+    """Fetch ALL jobs from one Adam Total tenant (cached by token)."""
+    try:
+        from bs4 import BeautifulSoup
+        url = f"https://career.adamtotal.co.il/?token={token}"
+        r = requests.get(url, headers=HEADERS, timeout=12)
+        if r.status_code != 200:
+            return []
+        soup = BeautifulSoup(r.text, "html.parser")
+        results = []
+        for card in soup.select("article.job-card"):
+            title = card.get("data-job-title", "").strip()
+            if not title:
+                title_el = card.select_one(".job-title-button")
+                title = title_el.get_text(strip=True) if title_el else ""
+            if not title:
+                continue
+            job_id = card.get("data-job-id", "")
+            location = ""
+            for span in card.select(".job-meta span"):
+                icon = span.select_one("i")
+                if icon and "fa-map-marker-alt" in (icon.get("class") or []):
+                    location = span.get_text(strip=True).strip(" |")
+                    break
+            link_el = card.select_one("a.job-detail-link")
+            href = link_el.get("href", "") if link_el else ""
+            full_url = ("https://career.adamtotal.co.il" + href) if href.startswith("/") else href
+            desc_el = card.select_one(".description-text")
+            results.append({
+                "id": f"at_{_stable_hash(token + job_id + title)}",
+                "title": title,
+                "company": company_name,
+                "location": location,
+                "source": "Adam Total",
+                "url": full_url,
+                "description": desc_el.get_text(" ", strip=True) if desc_el else "",
+                "date": "",  # platform doesn't expose a posted-date field
+            })
+        return results
+    except Exception:
+        return []
+
+
 # ── Drushim scraper ───────────────────────────────────────────────────────────
 
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
@@ -867,6 +923,8 @@ def search_jobs(
         fetch_tasks += [lambda q=query: _fetch_workable(q, li_loc) for query in queries]
     if "AllJobs" in sources:
         fetch_tasks += [lambda q=query: _fetch_alljobs(q, alljobs_loc, alljobs_exp) for query in queries]
+    if "Adam Total" in sources:
+        fetch_tasks += [lambda tok=token, co=company: _fetch_adamtotal(tok, co) for token, company in ADAMTOTAL_BOARDS]
     if "Drushim" in sources:
         fetch_tasks += [lambda q=query: _fetch_drushim(q, drushim_loc, drushim_exp) for query in queries]
     if "JobMaster" in sources:
@@ -1145,8 +1203,8 @@ def _render_jobs(lang: str):
     with col_src:
         sources = st.multiselect(
             "מקורות" if lang == "he" else "Sources",
-            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
-            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable", "Adam Total", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable", "Adam Total", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
             label_visibility="collapsed",
         )
 
