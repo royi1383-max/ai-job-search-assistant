@@ -389,7 +389,7 @@ def _fetch_lever(board: str) -> list[dict]:
 
 # Only slugs confirmed live (tested 2026-07). Others 404 or resolve to an
 # unrelated company squatting the same slug.
-SMARTRECRUITERS_BOARDS = ["atera", "armis", "kalturainc"]
+SMARTRECRUITERS_BOARDS = ["atera", "kalturainc"]  # "armis" removed: dead board, last post 2017 — Armis moved to Greenhouse (armissecurity)
 
 
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
