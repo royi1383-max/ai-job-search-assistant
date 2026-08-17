@@ -167,6 +167,44 @@ def _save_first_seen(data: dict) -> None:
         json.dump(data, f)
 
 
+_SOURCE_PRIORITY = {name: i for i, name in enumerate([
+    "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable",
+    "AllJobs", "JobMaster", "Drushim", "LinkedIn",
+])}
+
+
+def _job_dedup_key(job: dict) -> tuple:
+    def norm(s: str) -> str:
+        s = (s or "").lower().strip()
+        s = re.sub(r"[^\w\s]", "", s)
+        return re.sub(r"\s+", " ", s)
+    return (norm(job.get("company")), norm(job.get("title")))
+
+
+def _cross_source_dedup(jobs: list[dict]) -> list[dict]:
+    """Same job often gets posted on the company's own board (Greenhouse/Lever/...)
+    AND scraped again via LinkedIn/AllJobs/etc. Collapse those into one listing,
+    keeping whichever copy we actually saw first (per the first-seen store), and
+    falling back to source reliability when both copies are brand new."""
+    first_seen_store = _load_first_seen()
+    groups: dict[tuple, list[dict]] = {}
+    for j in jobs:
+        groups.setdefault(_job_dedup_key(j), []).append(j)
+
+    def rank(j: dict):
+        prior = first_seen_store.get(str(j.get("id", "")))
+        if prior:
+            return (0, prior)
+        return (1, _SOURCE_PRIORITY.get(j.get("source", ""), 99))
+
+    keep = set()
+    for group in groups.values():
+        winner = group[0] if len(group) == 1 else min(group, key=rank)
+        keep.add(id(winner))
+
+    return [j for j in jobs if id(j) in keep]
+
+
 def _tag_first_seen(jobs: list[dict]) -> list[dict]:
     seen = _load_first_seen()
     today = datetime.now().strftime("%Y-%m-%d")
@@ -269,6 +307,7 @@ GREENHOUSE_BOARDS = [
     "connecteam", "orcasecurity", "openweb", "descope",
     "via", "tomorrow", "helloheart", "datarails", "fireblocks",
     "electreon", "perionnetworkltd", "playtikaltd",
+    "armissecurity", "gongio", "wizinc", "zestyai",
     # Israeli-founded, global
     "wolt", "payoneer", "melio", "pagaya",
     # Global companies with large Israel R&D
@@ -842,6 +881,10 @@ def search_jobs(
         if job["id"] not in seen:
             seen.add(job["id"])
             unique.append(job)
+
+    # Same job posted on its own ATS board AND scraped again via LinkedIn/AllJobs/etc
+    # — collapse to one, keeping whichever we actually saw first.
+    unique = _cross_source_dedup(unique)
 
     # Post-filter by selected categories (title matching)
     if selected_categories:
