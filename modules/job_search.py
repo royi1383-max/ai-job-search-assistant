@@ -580,28 +580,38 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
             return []
         soup = BeautifulSoup(r.text, "html.parser")
         results = []
-        for card in soup.select(".cjob-content")[:25]:
-            title_el   = card.select_one(".cjob-content-title a")
-            company_el = card.select_one(".cjob-content-company")
-            loc_el     = card.select_one(".cjob-content-city")
-            desc_el    = card.select_one(".cjob-content-desc")
-            date_el    = (card.select_one(".cjob-content-date") or
-                          card.select_one(".date") or
-                          card.select_one("[class*='date']") or
-                          card.select_one(".time"))
+        # Site redesign (2026-08): old .cjob-content markup replaced by .job-box.
+        # Highlighted/VIP listings use "-title-highlight", regular ones "-title".
+        for card in soup.select(".job-box")[:25]:
+            title_el = card.select_one(
+                ".job-content-top-title-highlight h2, .job-content-top-title h2"
+            )
             if not title_el:
                 continue
-            href = title_el.get("href", "")
+            link_el = card.select_one(
+                ".job-content-top-title-highlight a, .job-content-top-title a"
+            )
+            company_el = card.select_one(
+                ".job-content-top-title-highlight .T14 a, .job-content-top-title .T14 a"
+            )
+            loc_el = card.select_one(".job-content-top-location")
+            loc_text = (
+                "".join(t for t in loc_el.find_all(string=True, recursive=False)).strip()
+                if loc_el else ""
+            )
+            desc_el = card.select_one(".job-content-top-desc")
+            date_el = card.select_one(".job-content-top-date")
+            href = link_el.get("href", "") if link_el else ""
             full_url = ("https://www.alljobs.co.il" + href) if href.startswith("/") else href
             results.append({
-                "id": f"aj_{_stable_hash(title_el.text + (company_el.text if company_el else ''))}",
-                "title": title_el.text.strip(),
-                "company": company_el.text.strip() if company_el else "",
-                "location": loc_el.text.strip() if loc_el else location,
+                "id": f"aj_{_stable_hash(title_el.get_text(strip=True) + (company_el.get_text(strip=True) if company_el else ''))}",
+                "title": title_el.get_text(strip=True),
+                "company": company_el.get_text(strip=True) if company_el else "",
+                "location": loc_text or location,
                 "source": "AllJobs",
                 "url": full_url,
-                "description": desc_el.text.strip() if desc_el else "",
-                "date": _parse_date_str(date_el.text.strip() if date_el else ""),
+                "description": desc_el.get_text(" ", strip=True) if desc_el else "",
+                "date": _parse_date_str(date_el.get_text(strip=True) if date_el else ""),
             })
         return results
     except Exception:
