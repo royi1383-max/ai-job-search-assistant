@@ -308,6 +308,7 @@ GREENHOUSE_BOARDS = [
     "via", "tomorrow", "helloheart", "datarails", "fireblocks",
     "electreon", "perionnetworkltd", "playtikaltd",
     "armissecurity", "gongio", "wizinc", "zestyai",
+    "nanit", "augury",
     # Israeli-founded, global
     "wolt", "payoneer", "melio", "pagaya",
     # Global companies with large Israel R&D
@@ -426,7 +427,7 @@ def _fetch_smartrecruiters(company: str) -> list[dict]:
 # Only slugs confirmed live (tested 2026-07) by inspecting actual job content —
 # a same-name slug can belong to an unrelated global company (e.g. "aleph"
 # resolves to a US FP&A startup, not the Israeli Aleph VC — excluded).
-ASHBY_BOARDS = ["lemonade", "honeybook", "redis", "nexxen", "aquant", "glow", "beach-bum", "chamelio"]
+ASHBY_BOARDS = ["lemonade", "honeybook", "redis", "nexxen", "aquant", "glow", "beach-bum", "chamelio", "moonactive", "snappy"]
 
 
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
