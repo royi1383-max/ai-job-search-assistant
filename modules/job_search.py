@@ -314,6 +314,9 @@ GREENHOUSE_BOARDS = [
     "wolt", "payoneer", "melio", "pagaya",
     # Global companies with large Israel R&D
     "samsara", "unity3d", "commvault",
+    # Added 2026-08 company-DB expansion (verified live, tested 2026-08)
+    "oasissecurity", "apiiro", "sweetsecurity", "lightrun", "saltsecurity",
+    "khealthcareers", "vim",
 ]
 
 
@@ -428,7 +431,8 @@ def _fetch_smartrecruiters(company: str) -> list[dict]:
 # Only slugs confirmed live (tested 2026-07) by inspecting actual job content —
 # a same-name slug can belong to an unrelated global company (e.g. "aleph"
 # resolves to a US FP&A startup, not the Israeli Aleph VC — excluded).
-ASHBY_BOARDS = ["lemonade", "honeybook", "redis", "nexxen", "aquant", "glow", "beach-bum", "chamelio", "moonactive", "snappy"]
+ASHBY_BOARDS = ["lemonade", "honeybook", "redis", "nexxen", "aquant", "glow", "beach-bum", "chamelio", "moonactive", "snappy",
+                "finout", "singular"]  # added 2026-08 company-DB expansion (verified live)
 
 
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
@@ -508,6 +512,23 @@ COMEET_BOARDS = [
     ("widget", "22.00A", "22A8A81150454CFC115022AAD2F26137A"),    # Skai
     ("url", "trigo", "A6.005"),
     ("url", "papayaglobal", "16.005"),
+    # Added 2026-08 company-DB expansion (verified live, tested 2026-08)
+    ("url", "legitsecurity.com", "37.004"),  # Legit Security
+    ("url", "mitiga", "26.00B"),
+    ("url", "grip", "A8.001"),               # Grip Security
+    ("url", "akeyless", "27.006"),
+    ("url", "panorays", "97.00D"),
+    ("url", "upwind", "49.004"),             # Upwind Security
+    ("url", "frontegg", "77.009"),
+    ("url", "xmcyber", "15.005"),            # XM Cyber
+    ("url", "coro", "08.00A"),
+    ("url", "silverfort", "54.007"),
+    ("url", "zeronetworks", "39.00F"),       # Zero Networks
+    ("url", "nayax", "13.009"),
+    ("url", "cheq", "65.005"),
+    ("url", "voyantis", "86.00B"),
+    ("url", "windward", "31.002"),
+    ("url", "leverate", "02.004"),
 ]
 
 
