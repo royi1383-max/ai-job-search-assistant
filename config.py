@@ -35,6 +35,10 @@ ROLE_CATEGORIES = {
         "Commercial Analyst", "Data Specialist", "Analytics Specialist",
         "Analytics Engineer", "Pricing Analyst", "Customer Insights Analyst",
         "Consumer Insights Analyst",
+        # Added 2026-09: sector-adjacent titles (gaming, adtech, healthtech, HR)
+        "Game Data Analyst", "User Acquisition Analyst", "Audience Insights Analyst",
+        "Content Analyst", "Health Data Analyst", "Clinical Data Analyst",
+        "Attribution Analyst", "Marketing Mix Analyst", "Workforce Analyst",
     ],
     "💼 Business & Operations": [
         "Business Analyst", "Business Analysis",
@@ -57,6 +61,11 @@ ROLE_CATEGORIES = {
         "Ad Operations Analyst", "AdOps Analyst",
         "People Analytics", "HR Analytics Analyst",
         "Solutions Analyst", "Implementation Analyst", "Technical Implementation Analyst",
+        # Added 2026-09: sector-adjacent titles (retail/FMCG, legal, climate, HR)
+        "Compensation Analyst", "Category Analyst", "Merchandising Analyst",
+        "Retail Analyst", "Legal Operations Analyst", "Contract Analyst",
+        "Sustainability Analyst", "ESG Analyst", "LiveOps Analyst",
+        "Media Buying Analyst", "Programmatic Analyst",
     ],
     "🚀 Product & Strategy": [
         "Product Analyst", "Product Data Analyst",
@@ -65,6 +74,8 @@ ROLE_CATEGORIES = {
         "Growth Analyst", "Growth Manager",
         "Commercial Analyst", "Customer Success Operations",
         "CX Operations", "Customer Operations",
+        # Added 2026-09: gaming/product monetization
+        "Monetization Analyst", "Monetization Manager",
     ],
     "💰 Finance & Investment": [
         "Financial Analyst", "Finance Analyst", "Junior Analyst",
@@ -78,6 +89,10 @@ ROLE_CATEGORIES = {
         "Hedge Fund Analyst",
         "Risk Analyst", "Credit Analyst", "Quantitative Analyst",
         "M&A Analyst", "Mergers and Acquisitions Analyst",
+        # Added 2026-09: insurance/banking-adjacent titles (Banks & Insurance,
+        # InsurTech, Capital Markets sectors)
+        "Wealth Management Analyst", "Trading Analyst", "Market Risk Analyst",
+        "Underwriting Analyst", "Claims Analyst",
     ],
     "📅 Project Management": [
         "Project Manager", "Program Manager", "Junior Project Manager",
@@ -93,11 +108,13 @@ ROLE_CATEGORIES = {
 
 # Broad queries sent to each job source per category (broad = fewer API calls)
 PRIMARY_QUERIES = {
-    "📊 Data & Analytics":     ["analyst", "business intelligence", "analytics", "pricing analyst", "customer insights"],
+    "📊 Data & Analytics":     ["analyst", "business intelligence", "analytics", "pricing analyst", "customer insights",
+                                 "user acquisition analyst", "health data analyst"],
     "💼 Business & Operations": ["operations analyst", "business analyst", "operations", "ecosystem", "partnerships",
-                                 "compliance analyst", "supply chain", "trust and safety", "solutions analyst", "people analytics"],
-    "🚀 Product & Strategy":    ["product analyst", "product operations"],
-    "💰 Finance & Investment":  ["investment analyst", "financial analyst", "portfolio analyst"],
+                                 "compliance analyst", "supply chain", "trust and safety", "solutions analyst", "people analytics",
+                                 "category analyst", "legal operations"],
+    "🚀 Product & Strategy":    ["product analyst", "product operations", "monetization analyst"],
+    "💰 Finance & Investment":  ["investment analyst", "financial analyst", "portfolio analyst", "underwriting analyst"],
     "📅 Project Management":    ["project manager", "program manager", "implementation manager"],
     "🧭 Consulting":            ["strategy consultant", "management consultant", "business consultant"],
 }
@@ -129,6 +146,10 @@ MATCH_KEYWORDS = {
         "commercial analyst", "data specialist", "analytics engineer",
         "intelligence analyst", "big data analyst",
         "pricing analyst", "customer insights", "consumer insights",
+        # Added 2026-09: sector-adjacent titles (gaming, adtech, healthtech, HR)
+        "game data analyst", "user acquisition", "audience insights",
+        "content analyst", "health data analyst", "clinical data analyst",
+        "attribution analyst", "marketing mix", "workforce analyst",
     ],
     "💼 Business & Operations": [
         "business analyst", "business analysis", "operations analyst",
@@ -146,11 +167,18 @@ MATCH_KEYWORDS = {
         "ad operations", "adops",
         "people analytics", "hr analytics",
         "solutions analyst", "implementation analyst", "technical implementation",
+        # Added 2026-09: sector-adjacent titles (retail/FMCG, legal, climate, HR)
+        "compensation analyst", "category analyst", "merchandising analyst",
+        "retail analyst", "legal operations", "contract analyst",
+        "sustainability analyst", "esg analyst", "liveops", "live ops",
+        "media buying", "programmatic",
     ],
     "🚀 Product & Strategy": [
         "product analyst", "product operations", "product strategy",
         "growth analyst", "customer success operations", "cx operations",
         "customer operations", "product data",
+        # Added 2026-09: gaming/product monetization
+        "monetization analyst", "monetization manager", "monetization",
     ],
     "💰 Finance & Investment": [
         "financial analyst", "investment analyst", "portfolio analyst",
@@ -159,6 +187,9 @@ MATCH_KEYWORDS = {
         "hedge fund", "risk analyst", "credit analyst",
         "m&a analyst", "fp&a", "treasury analyst", "junior analyst",
         "asset management", "quantitative analyst",
+        # Added 2026-09: insurance/banking-adjacent titles
+        "wealth management", "trading analyst", "market risk",
+        "underwriting analyst", "claims analyst",
     ],
     "📅 Project Management": [
         "project manager", "program manager", "junior project manager",
@@ -184,6 +215,8 @@ MATCH_KEYWORDS_HE = {
         "אקוסיסטם", "פרטנרשיפס",
         # Added 2026-08: sector-adjacent titles from expanded company DB
         "אנליסט ציות", "אנליסט הונאות",
+        # Added 2026-09: retail/HR-adjacent titles
+        "אנליסט קטגוריה", "אנליסט שכר ותגמול",
     ],
     "🚀 Product & Strategy": [
         "אנליסט צמיחה", "אנליסט מוצר", "אנליסט קמפיינים",
@@ -191,6 +224,8 @@ MATCH_KEYWORDS_HE = {
     "💰 Finance & Investment": [
         "כלכלן", "אנליסט פיננסי", "אנליסט השקעות", "אנליסט סיכונים",
         "אנליסט אשראי", "בקרה תקציבית", "בקר תקציב",
+        # Added 2026-09: insurance-adjacent titles
+        "אנליסט חיתום", "אנליסט תביעות",
     ],
     "📅 Project Management": [
         "מנהל פרויקטים", "רכז פרויקטים", "מנהל פרויקט", "מנהל תוכנית",
