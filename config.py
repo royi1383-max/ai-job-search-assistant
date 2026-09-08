@@ -39,6 +39,10 @@ ROLE_CATEGORIES = {
         "Game Data Analyst", "User Acquisition Analyst", "Audience Insights Analyst",
         "Content Analyst", "Health Data Analyst", "Clinical Data Analyst",
         "Attribution Analyst", "Marketing Mix Analyst", "Workforce Analyst",
+        # Added 2026-09: Associate/Specialist variants (same IC-level role,
+        # different naming convention — not a step up in seniority)
+        "Insights Associate", "Analytics Associate", "Data Associate",
+        "Reporting Specialist", "Insights Specialist",
     ],
     "💼 Business & Operations": [
         "Business Analyst", "Business Analysis",
@@ -66,6 +70,8 @@ ROLE_CATEGORIES = {
         "Retail Analyst", "Legal Operations Analyst", "Contract Analyst",
         "Sustainability Analyst", "ESG Analyst", "LiveOps Analyst",
         "Media Buying Analyst", "Programmatic Analyst",
+        # Added 2026-09: Associate/Specialist variants
+        "Business Associate", "Operations Associate", "Business Specialist",
     ],
     "🚀 Product & Strategy": [
         "Product Analyst", "Product Data Analyst",
@@ -76,6 +82,8 @@ ROLE_CATEGORIES = {
         "CX Operations", "Customer Operations",
         # Added 2026-09: gaming/product monetization
         "Monetization Analyst", "Monetization Manager",
+        # Added 2026-09: Associate/Specialist variants
+        "Product Associate", "Growth Associate",
     ],
     "💰 Finance & Investment": [
         "Financial Analyst", "Finance Analyst", "Junior Analyst",
@@ -93,6 +101,8 @@ ROLE_CATEGORIES = {
         # InsurTech, Capital Markets sectors)
         "Wealth Management Analyst", "Trading Analyst", "Market Risk Analyst",
         "Underwriting Analyst", "Claims Analyst",
+        # Added 2026-09: Associate/Specialist variants
+        "Finance Associate", "Investment Associate",
     ],
     "📅 Project Management": [
         "Project Manager", "Program Manager", "Junior Project Manager",
@@ -150,6 +160,9 @@ MATCH_KEYWORDS = {
         "game data analyst", "user acquisition", "audience insights",
         "content analyst", "health data analyst", "clinical data analyst",
         "attribution analyst", "marketing mix", "workforce analyst",
+        # Added 2026-09: Associate/Specialist variants
+        "insights associate", "analytics associate", "data associate",
+        "reporting specialist", "insights specialist",
     ],
     "💼 Business & Operations": [
         "business analyst", "business analysis", "operations analyst",
@@ -172,6 +185,8 @@ MATCH_KEYWORDS = {
         "retail analyst", "legal operations", "contract analyst",
         "sustainability analyst", "esg analyst", "liveops", "live ops",
         "media buying", "programmatic",
+        # Added 2026-09: Associate/Specialist variants
+        "business associate", "operations associate", "business specialist",
     ],
     "🚀 Product & Strategy": [
         "product analyst", "product operations", "product strategy",
@@ -179,6 +194,8 @@ MATCH_KEYWORDS = {
         "customer operations", "product data",
         # Added 2026-09: gaming/product monetization
         "monetization analyst", "monetization manager", "monetization",
+        # Added 2026-09: Associate/Specialist variants
+        "product associate", "growth associate",
     ],
     "💰 Finance & Investment": [
         "financial analyst", "investment analyst", "portfolio analyst",
@@ -190,6 +207,8 @@ MATCH_KEYWORDS = {
         # Added 2026-09: insurance/banking-adjacent titles
         "wealth management", "trading analyst", "market risk",
         "underwriting analyst", "claims analyst",
+        # Added 2026-09: Associate/Specialist variants
+        "finance associate", "investment associate",
     ],
     "📅 Project Management": [
         "project manager", "program manager", "junior project manager",
@@ -351,14 +370,14 @@ ISRAELI_COMPANIES = {
         {"name": 'Liquidity Group', "url": 'https://liquidity.com', "location": 'Tel Aviv'},
         {"name": 'Rapyd', "url": 'https://www.rapyd.net', "location": 'Tel Aviv'},
         {"name": 'Personetics', "url": 'https://personetics.com', "location": 'Tel Aviv'},
-        {"name": 'Capitolis', "url": 'https://www.capitolis.com', "location": 'Tel Aviv'},
+        {"name": 'Capitolis', "url": 'https://www.capitolis.com', "location": 'Tel Aviv', "greenhouse": 'capitolis'},
         {"name": 'FundGuard', "url": 'https://www.fundguard.com', "location": 'Tel Aviv'},
         {"name": 'Mesh (Mesh Payments)', "url": 'https://www.meshpayments.com', "location": 'Tel Aviv'},
         {"name": 'Leverate', "url": 'https://www.leverate.com', "location": 'Tel Aviv', "comeet": ('url', 'leverate', '02.004')},
         {"name": 'Sunbit', "url": 'https://sunbit.com', "location": 'Tel Aviv'},
         {"name": 'Trullion', "url": 'https://trullion.com', "location": 'Tel Aviv'},
         {"name": 'Justt', "url": 'https://www.justt.ai', "location": 'Tel Aviv'},
-        {"name": 'Unit', "url": 'https://www.unit.co', "location": 'Tel Aviv'},
+        {"name": 'Unit', "url": 'https://www.unit.co', "location": 'Tel Aviv', "ashby": 'unit'},
         {"name": 'Appcharge', "url": 'https://appcharge.com', "location": 'Tel Aviv'},
         {"name": 'nSure.ai', "url": 'https://www.nsure.ai', "location": 'Tel Aviv'},
         {"name": 'BioCatch', "url": 'https://www.biocatch.com', "location": 'Tel Aviv'},
@@ -408,10 +427,11 @@ ISRAELI_COMPANIES = {
         {"name": 'Zero Networks', "url": 'https://zeronetworks.com', "location": 'Ramat Gan', "comeet": ('url', 'zeronetworks', '39.00F')},
         {"name": 'Cycode', "url": 'https://cycode.com', "location": 'Tel Aviv'},
         {"name": 'Astrix Security', "url": 'https://astrix.security', "location": 'Tel Aviv'},
-        {"name": 'SafeBreach', "url": 'https://www.safebreach.com', "location": 'Tel Aviv'},
+        {"name": 'SafeBreach', "url": 'https://www.safebreach.com', "location": 'Tel Aviv', "greenhouse": 'safebreach'},
+        {"name": 'Cyabra', "url": 'https://cyabra.com', "location": 'Tel Aviv', "bamboohr": 'cyabra'},
         {"name": 'Komodor', "url": 'https://komodor.com', "location": 'Tel Aviv (hybrid)'},
         {"name": 'Qodo', "url": 'https://www.qodo.ai', "location": 'Tel Aviv'},
-        {"name": 'groundcover', "url": 'https://www.groundcover.com', "location": 'Tel Aviv'},
+        {"name": 'groundcover', "url": 'https://www.groundcover.com', "location": 'Tel Aviv', "comeet": ('url', 'groundcover', '88.008')},
         {"name": 'Wing Security', "url": 'https://wing.security', "location": 'Tel Aviv'},
         {"name": 'Firefly', "url": 'https://www.firefly.ai', "location": 'Tel Aviv'},
         {"name": 'Cyolo', "url": 'https://cyolo.io', "location": 'Tel Aviv'},
@@ -459,7 +479,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Guesty', "url": 'https://www.guesty.com', "location": 'Tel Aviv', "comeet": ('widget', '10.000', '1030901050040401080')},
         {"name": 'Gloat', "url": 'https://www.gloat.com', "location": 'Tel Aviv', "comeet": ('widget', 'E5.000', '5E02340002F0017800234011A01780')},
         {"name": 'Papaya Gaming', "url": 'https://www.papayagaming.com', "location": 'Tel Aviv'},
-        {"name": 'Port', "url": 'https://www.port.io', "location": 'Tel Aviv'},
+        {"name": 'Port', "url": 'https://www.port.io', "location": 'Tel Aviv', "comeet": ('url', 'port', '59.004')},
         {"name": 'env0', "url": 'https://www.env0.com', "location": 'Tel Aviv'},
         {"name": 'Salto', "url": 'https://www.salto.io', "location": 'Tel Aviv'},
         {"name": 'Bringg', "url": 'https://www.bringg.com', "location": 'Tel Aviv', "greenhouse": 'bringg'},
@@ -527,10 +547,11 @@ ISRAELI_COMPANIES = {
         {"name": 'Armis', "url": 'https://www.armis.com', "location": 'Tel Aviv', "greenhouse": 'armissecurity'},
         {"name": 'Deep Instinct', "url": 'https://www.deepinstinct.com', "location": 'Tel Aviv'},
         {"name": 'Juno Journey', "url": 'https://junojourney.com', "location": 'Tel Aviv'},
-        {"name": 'Tomorrow.io', "url": 'https://www.tomorrow.io', "location": 'Tel Aviv'},
+        {"name": 'Tomorrow.io', "url": 'https://www.tomorrow.io', "location": 'Tel Aviv', "greenhouse": 'tomorrow'},
         {"name": 'Tonkean', "url": 'https://www.tonkean.com', "location": 'Tel Aviv', "lever": 'tonkean'},
         {"name": 'Hello Heart', "url": 'https://helloheart.com', "location": 'Tel Aviv', "greenhouse": 'helloheart'},
         {"name": 'Cynerio', "url": 'https://www.cynerio.com', "location": 'Tel Aviv'},
+        {"name": 'Guardz', "url": 'https://guardz.com', "location": 'Tel Aviv', "greenhouse": 'guardz'},
     ],
     '💻 Established Tech': [
         {"name": 'CyberArk', "url": 'https://www.cyberark.com', "location": 'Petah Tikva'},
@@ -624,6 +645,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Amot Investments', "he": 'אמות', "url": 'https://www.amot.co.il', "location": 'Tel Aviv'},
         {"name": 'Gilat Satellite Networks', "url": 'https://www.gilat.com', "location": 'Petah Tikva'},
         {"name": 'Amdocs', "he": 'אמדוקס', "url": 'https://www.amdocs.com', "location": 'Herzliya'},
+        {"name": 'Vayyar', "url": 'https://vayyar.com', "location": 'Yehud', "bamboohr": 'vayyar'},
     ],
     '🛡️ InsurTech': [
         {"name": 'EasySend', "url": 'https://www.easysend.io', "location": 'Tel Aviv'},
@@ -686,7 +708,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Ibex Medical Analytics', "url": 'https://ibex-ai.com', "location": 'Tel Aviv'},
         {"name": 'Diagnostic Robotics', "url": 'https://diagnosticrobotics.com', "location": 'Tel Aviv'},
         {"name": 'ContinUse Biometrics', "url": 'https://www.cu-bx.com', "location": 'Tel Aviv'},
-        {"name": 'Aidoc', "url": 'https://www.aidoc.com', "location": 'Tel Aviv'},
+        {"name": 'Aidoc', "url": 'https://www.aidoc.com', "location": 'Tel Aviv', "greenhouse": 'aidocmedical'},
         {"name": 'Theator', "url": 'https://theator.io', "location": 'Tel Aviv'},
     ],
     '🎮 Gaming': [
