@@ -43,6 +43,8 @@ ROLE_CATEGORIES = {
         # different naming convention — not a step up in seniority)
         "Insights Associate", "Analytics Associate", "Data Associate",
         "Reporting Specialist", "Insights Specialist",
+        # Added 2026-10: audit of rejected titles — BI/data-research leads
+        "Data Researcher", "BI Lead", "BI Manager",
     ],
     "💼 Business & Operations": [
         "Business Analyst", "Business Analysis",
@@ -72,6 +74,14 @@ ROLE_CATEGORIES = {
         "Media Buying Analyst", "Programmatic Analyst",
         # Added 2026-09: Associate/Specialist variants
         "Business Associate", "Operations Associate", "Business Specialist",
+        # Added 2026-10: manager-level strategy/ops titles seen being rejected
+        "Operations Manager", "Operations Lead", "Biz Ops", "Strategy Manager",
+        "Strategy Lead", "Business Strategy Manager", "Business Process Manager",
+        "Partnerships Manager", "Operations Coordinator", "Business Coordinator",
+    ],
+    "🧩 Product Management": [
+        "Product Manager", "Associate Product Manager", "Junior Product Manager",
+        "Data Product Manager", "Growth Product Manager", "Product Owner",
     ],
     "🚀 Product & Strategy": [
         "Product Analyst", "Product Data Analyst",
@@ -113,16 +123,23 @@ ROLE_CATEGORIES = {
         "Strategy Consultant", "Management Consultant", "Business Consultant",
         "Associate Consultant", "Junior Consultant", "Consulting Analyst",
         "Strategy & Operations Consultant",
+        # Added 2026-10: generic consultant titles (Big4/TASC-style roles)
+        "Consultant", "Finance Transformation Consultant", "Operational Excellence Consultant",
     ],
 }
 
 # Broad queries sent to each job source per category (broad = fewer API calls)
 PRIMARY_QUERIES = {
+    # 2026-10: "data analyst" / "product analyst" were never queried by default —
+    # only the generic "analyst" term, so target roles got shallow coverage.
     "📊 Data & Analytics":     ["analyst", "business intelligence", "analytics", "pricing analyst", "customer insights",
-                                 "user acquisition analyst", "health data analyst"],
+                                 "user acquisition analyst", "health data analyst",
+                                 "data analyst", "product analyst", "bi analyst"],
     "💼 Business & Operations": ["operations analyst", "business analyst", "operations", "ecosystem", "partnerships",
                                  "compliance analyst", "supply chain", "trust and safety", "solutions analyst", "people analytics",
-                                 "category analyst", "legal operations"],
+                                 "category analyst", "legal operations",
+                                 "strategy manager", "business operations", "bizops"],
+    "🧩 Product Management":    ["product manager", "associate product manager", "data product manager"],
     "🚀 Product & Strategy":    ["product analyst", "product operations", "monetization analyst"],
     "💰 Finance & Investment":  ["investment analyst", "financial analyst", "portfolio analyst", "underwriting analyst"],
     "📅 Project Management":    ["project manager", "program manager", "implementation manager"],
@@ -138,9 +155,10 @@ PRIMARY_QUERIES = {
 # notation) — the matching layer in job_search.py normalizes suffix notation
 # (e.g. "אנליסט/ית", "אנליסט.ית") automatically.
 PRIMARY_QUERIES_HE = {
-    "📊 Data & Analytics":     ["אנליסט נתונים", "דאטה אנליסט", "אנליסט BI"],
+    "📊 Data & Analytics":     ["אנליסט נתונים", "דאטה אנליסט", "אנליסט BI", "מנתח נתונים", "אנליסט"],
     "💼 Business & Operations": ["אנליסט עסקי", "אנליסט תפעולי", "אקוסיסטם", "פרטנרשיפס",
-                                 "אנליסט ציות", "אנליסט הונאות"],
+                                 "אנליסט ציות", "אנליסט הונאות", "תפעול עסקי"],
+    "🧩 Product Management":    ["מנהל מוצר"],
     "🚀 Product & Strategy":    ["אנליסט צמיחה", "אנליסט מוצר"],
     "💰 Finance & Investment":  ["כלכלן", "אנליסט פיננסי", "אנליסט השקעות", "אנליסט סיכונים", "אנליסט אשראי"],
     "📅 Project Management":    ["מנהל פרויקטים", "רכז פרויקטים", "מנהל תוכנית"],
@@ -163,6 +181,12 @@ MATCH_KEYWORDS = {
         # Added 2026-09: Associate/Specialist variants
         "insights associate", "analytics associate", "data associate",
         "reporting specialist", "insights specialist",
+        # Added 2026-10: audit of 826 Gush Dan listings showed analyst titles
+        # like "Commission Analyst" / "Tax Operation Analyst" rejected because
+        # no keyword listed that exact prefix. Generic "analyst" is now the
+        # catch-all; CATEGORY_EXCLUDE_KEYWORDS below strips the non-fits
+        # (security/systems/finance-desk analysts).
+        "analyst", "data research", "bi lead", "bi manager",
     ],
     "💼 Business & Operations": [
         "business analyst", "business analysis", "operations analyst",
@@ -187,6 +211,19 @@ MATCH_KEYWORDS = {
         "media buying", "programmatic",
         # Added 2026-09: Associate/Specialist variants
         "business associate", "operations associate", "business specialist",
+        # Added 2026-10: manager-level strategy/ops titles (see audit note above).
+        # "biz ops" (with a space) and singular "operation manager" were
+        # missed by "bizops"/"operations ..." and silently dropped.
+        "operations manager", "operation manager", "operations lead", "operation lead",
+        "biz ops", "business strategy", "strategy manager", "strategy lead",
+        "strategy & operations", "strategy and operations", "regional strategy",
+        "business strategist", "competitive strategist",
+        "business process manager", "process manager", "partnerships manager",
+        "ad operation", "operations coordinator", "business coordinator",
+        "operational excellence",
+    ],
+    "🧩 Product Management": [
+        "product manager", "product owner",
     ],
     "🚀 Product & Strategy": [
         "product analyst", "product operations", "product strategy",
@@ -219,6 +256,9 @@ MATCH_KEYWORDS = {
         "strategy consultant", "management consultant", "business consultant",
         "associate consultant", "junior consultant", "consulting analyst",
         "strategy & operations consultant", "strategy and operations consultant",
+        # Added 2026-10: generic "consultant" (Big4/TASC-style titles); non-fits
+        # (IT/security/BIM/tax/benefits) are stripped via CATEGORY_EXCLUDE_KEYWORDS.
+        "consultant",
     ],
 }
 
@@ -228,6 +268,10 @@ MATCH_KEYWORDS_HE = {
     "📊 Data & Analytics": [
         "אנליסט נתונים", "דאטה אנליסט", "אנליסט BI", "רפרנט BI",
         "אנליסט תמחור", "אנליסט קמפיינים",
+        # Added 2026-10: Hebrew audit — "אנליסט/ית מתחיל/ה", "אנליסט מלאי",
+        # "מנתח/ת נתונים" were all rejected. "מנתח נתונים" is specific to data
+        # (unlike bare "מנתח", which mostly returns מנתח מערכות / systems analysts).
+        "אנליסט", "מנתח נתונים",
     ],
     "💼 Business & Operations": [
         "אנליסט עסקי", "אנליסט תפעולי", "אנליסט תכנון", "אנליסט לוגיסטיקה",
@@ -236,6 +280,11 @@ MATCH_KEYWORDS_HE = {
         "אנליסט ציות", "אנליסט הונאות",
         # Added 2026-09: retail/HR-adjacent titles
         "אנליסט קטגוריה", "אנליסט שכר ותגמול",
+        # Added 2026-10: both spellings of "operational excellence" are in use
+        "מצוינות תפעולית", "מצויינות תפעולית", "תפעול עסקי",
+    ],
+    "🧩 Product Management": [
+        "מנהל מוצר",
     ],
     "🚀 Product & Strategy": [
         "אנליסט צמיחה", "אנליסט מוצר", "אנליסט קמפיינים",
@@ -248,6 +297,9 @@ MATCH_KEYWORDS_HE = {
     ],
     "📅 Project Management": [
         "מנהל פרויקטים", "רכז פרויקטים", "מנהל פרויקט", "מנהל תוכנית",
+        # Added 2026-10: the common alternate spelling with an extra yod
+        # ("פרוייקטים") is a different string and was never matched.
+        "מנהל פרוייקטים", "מנהל פרוייקט", "רכז פרוייקטים",
     ],
     "🧭 Consulting": [
         "יועץ אסטרטגי", "יועץ עסקי", "יועץ ניהולי",
@@ -263,6 +315,38 @@ CATEGORY_EXCLUDE_KEYWORDS = {
     "📅 Project Management": [
         "technical", "r&d", "it project", "npi", "engineering",
         "release manager", "scrum", "agile",
+    ],
+    # Generic "analyst" is a catch-all, so strip analysts from other domains.
+    # Finance-desk analysts still match via the Finance & Investment category.
+    "📊 Data & Analytics": [
+        "security analyst", "soc analyst", "threat", "mdr", "systems analyst",
+        "system analyst", "qa analyst", "sap ", "erp ", "tax ",
+        "equity research", "credit analyst", "treasury", "quantitative", "m&a analyst",
+        "private equity", "venture capital", "hedge fund", "portfolio analyst",
+        "fund analyst", "investment analyst", "financial analyst", "fp&a",
+        "risk analyst", "wealth management", "trading analyst", "market risk",
+        "underwriting", "claims analyst", "actuar",
+    ],
+    # Generic ops-manager / strategy titles also appear for non-business roles.
+    "💼 Business & Operations": [
+        "facilities", "technical operations", "it operations", "secops", "devops",
+        "security operations", "network operations", "warehouse", "store manager",
+        "field operations", "data center", "datacenter",
+    ],
+    # Generic "consultant": IT / security / niche-domain consulting is not the
+    # strategy-ops consulting this candidate comes from (Aman Consulting).
+    "🧭 Consulting": [
+        "bim", "professional services", "security", "technical", "sap ", "erp",
+        "oracle", "salesforce", "compensation", "benefits", "tax", "audit", "legal",
+        "implementation", "principal", "director", "partner",
+    ],
+    # Generic "product manager" is a career-step role for an analyst, so keep
+    # to junior/mid titles: no senior/staff/lead/director seniority, and not
+    # the deeply technical variants.
+    "🧩 Product Management": [
+        "senior", "sr.", "sr ", "staff", "principal", "director", "head of",
+        "vp ", "vice president", "chief", "lead", "group", "technical",
+        "r&d", "architect",
     ],
 }
 
