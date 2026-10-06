@@ -748,28 +748,52 @@ def _fetch_drushim(query: str, location: str = "", exp_code: str = "0") -> list[
         soup = BeautifulSoup(r.text, "html.parser")
         results = []
 
-        for card in soup.select(".job-item")[:25]:
-            title_el = card.select_one(".job-url")
+        # 2026-10 redesign: cards are now <article data-nagish="job-card-item">
+        # with hashed CSS-module class names (job-card-module-scss-module__xxxx__card),
+        # so the old .job-item / .job-url selectors match nothing and every search
+        # silently returned 0 jobs. `data-nagish` is Drushim's accessibility hook and is
+        # far more stable than the hashed classes; where a field has no data attribute
+        # we match on the class *prefix* only. Old selectors are kept as a fallback.
+        cards = soup.select('article[data-nagish="job-card-item"]') or soup.select(".job-item")
+        for card in cards[:25]:
+            title_el = (card.select_one('[data-nagish="job-card-title"]')
+                        or card.select_one(".job-url"))
+            logo_el = card.select_one('[data-nagish="job-card-company-logo-image"]')
             company_el = card.select_one(".job-details-top span.font-weight-medium")
+            meta_rows = card.select('[class*="job-card-meta-module-scss-module"][class*="__row"]')
             loc_el = card.select_one(".job-details-sub .ml-2")
             date_el = card.select_one("span.display-18.inline-flex")
-            href_el = card.select_one("a[href^='/job/']")
-            desc_el = card.select_one(".job-intro p")
+            href_el = (card.select_one('[data-nagish="job-card-details-link"]')
+                       or card.select_one("a[href^='/job/']"))
+            desc_el = card.select_one(".job-intro p") or card.find("p")
 
             if not title_el:
                 continue
             href = href_el.get("href", "") if href_el else ""
             full_url = (base + href) if href.startswith("/") else href
-            loc_text = loc_el.get_text(strip=True).rstrip("|").strip() if loc_el else ""
+            loc_raw = loc_el.get_text(strip=True) if loc_el else ""
+            if not loc_raw and meta_rows:
+                loc_raw = meta_rows[0].get_text(strip=True)          # first meta row = city
+            company_name = company_el.get_text(strip=True) if company_el else ""
+            if not company_name and logo_el is not None:
+                company_name = re.sub(r"^לוגו של\s*", "", (logo_el.get("alt") or "").strip())
+            date_text = date_el.get_text(strip=True) if date_el else ""
+            if not date_text and len(meta_rows) >= 3:
+                date_text = meta_rows[-1].get_text(strip=True)        # last meta row = "לפני N שעות"
+            # Drushim shows multi-branch jobs as pipe-separated cities (e.g.
+            # "חיפה|ראשון לציון|תל אביב יפו"). A lone "|" left in the string
+            # gets misread as Markdown table syntax by st.markdown, breaking
+            # the job-card HTML — join with a comma instead.
+            loc_text = ", ".join(p.strip() for p in loc_raw.split("|") if p.strip())
             results.append({
                 "id": f"dr_{_stable_hash(title_el.get_text(strip=True) + href)}",
                 "title": title_el.get_text(strip=True),
-                "company": company_el.get_text(strip=True) if company_el else "",
+                "company": company_name,
                 "location": loc_text or location,
                 "source": "Drushim",
                 "url": full_url or url,
                 "description": desc_el.get_text(strip=True)[:300] if desc_el else "",
-                "date": _parse_date_str(date_el.get_text(strip=True) if date_el else ""),
+                "date": _parse_date_str(date_text),
             })
         return results
     except Exception:
