@@ -301,7 +301,7 @@ def get_search_queries(selected_categories: list[str], custom: str = "") -> list
 GREENHOUSE_BOARDS = [
     # Israeli tech / SaaS
     "nice", "taboola", "appsflyer", "similarweb", "axonius", "pendo",
-    "lightricks", "sisense", "myheritage", "cybereason", "sealights",
+    "lightricks", "myheritage", "cybereason",  # "sisense"/"sealights" removed: 404 as of 2026-10 (Sisense moved to Ashby)
     "riskified", "transmitsecurity", "catonetworks", "innovid",
     "jfrog", "liveperson", "optimove", "bigid", "yotpo", "forter",
     "orioninnovation", "bringg", "torq", "doubleverify",
@@ -313,7 +313,7 @@ GREENHOUSE_BOARDS = [
     # Israeli-founded, global
     "wolt", "payoneer", "melio", "pagaya",
     # Global companies with large Israel R&D
-    "samsara", "unity3d", "commvault",
+    "samsara", "commvault",  # "unity3d" removed: 404 as of 2026-10
     # Added 2026-08 company-DB expansion (verified live, tested 2026-08)
     "oasissecurity", "apiiro", "sweetsecurity", "lightrun", "saltsecurity",
     "khealthcareers", "vim",
@@ -696,6 +696,35 @@ def _fetch_adamtotal(token: str, company_name: str) -> list[dict]:
         return []
 
 
+
+
+# ── Boards tagged in config.ISRAELI_COMPANIES ────────────────────────────────
+# The board lists above are hand-maintained, so a company tagged in config.py
+# (greenhouse=/lever=/ashby=/comeet=/...) was invisible to this page until
+# someone remembered to copy its slug here — the company DB and the search page
+# silently drifted apart. Merge the config tags in so config.py is the single
+# source of truth; the hand lists above remain for boards of companies that are
+# not in the company DB.
+def _merge_config_boards() -> None:
+    from config import ISRAELI_COMPANIES
+    by_key = [
+        ("greenhouse", GREENHOUSE_BOARDS), ("lever", LEVER_BOARDS),
+        ("ashby", ASHBY_BOARDS), ("smartrecruiters", SMARTRECRUITERS_BOARDS),
+    ]
+    if "BAMBOOHR_BOARDS" in globals():  # optional source; not defined in every checkout
+        by_key.append(("bamboohr", globals()["BAMBOOHR_BOARDS"]))
+    for companies in ISRAELI_COMPANIES.values():
+        for c in companies:
+            for key, board_list in by_key:
+                slug = c.get(key)
+                if slug and slug not in board_list:
+                    board_list.append(slug)
+            comeet = c.get("comeet")
+            if comeet and tuple(comeet) not in COMEET_BOARDS:
+                COMEET_BOARDS.append(tuple(comeet))
+
+
+_merge_config_boards()
 # ── Drushim scraper ───────────────────────────────────────────────────────────
 
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)

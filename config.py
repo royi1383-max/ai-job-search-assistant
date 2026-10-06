@@ -134,16 +134,20 @@ PRIMARY_QUERIES = {
     # only the generic "analyst" term, so target roles got shallow coverage.
     "📊 Data & Analytics":     ["analyst", "business intelligence", "analytics", "pricing analyst", "customer insights",
                                  "user acquisition analyst", "health data analyst",
-                                 "data analyst", "product analyst", "bi analyst"],
+                                 "data analyst", "product analyst", "bi analyst",
+                                 "junior analyst", "business insights"],
     "💼 Business & Operations": ["operations analyst", "business analyst", "operations", "ecosystem", "partnerships",
                                  "compliance analyst", "supply chain", "trust and safety", "solutions analyst", "people analytics",
                                  "category analyst", "legal operations",
-                                 "strategy manager", "business operations", "bizops"],
-    "🧩 Product Management":    ["product manager", "associate product manager", "data product manager"],
+                                 "strategy manager", "business operations", "bizops",
+                                 "operational excellence", "chief of staff", "process improvement"],
+    "🧩 Product Management":    ["product manager", "associate product manager", "data product manager",
+                                 "junior product manager", "product owner"],
     "🚀 Product & Strategy":    ["product analyst", "product operations", "monetization analyst"],
     "💰 Finance & Investment":  ["investment analyst", "financial analyst", "portfolio analyst", "underwriting analyst"],
-    "📅 Project Management":    ["project manager", "program manager", "implementation manager"],
-    "🧭 Consulting":            ["strategy consultant", "management consultant", "business consultant"],
+    "📅 Project Management":    ["project manager", "program manager", "implementation manager",
+                                 "junior project manager", "project coordinator"],
+    "🧭 Consulting":           ["strategy consultant", "management consultant", "business consultant"],
 }
 
 # Hebrew queries for the Hebrew-language job boards (AllJobs/Drushim/JobMaster).
@@ -187,6 +191,11 @@ MATCH_KEYWORDS = {
         # catch-all; CATEGORY_EXCLUDE_KEYWORDS below strips the non-fits
         # (security/systems/finance-desk analysts).
         "analyst", "data research", "bi lead", "bi manager",
+        # Added 2026-10 (round 5): analysis-world titles that don't contain
+        # "analyst" at all
+        "business insights", "data insights", "product insights", "market research",
+        "competitive intelligence", "data quality", "data governance", "data operations",
+        "decision science", "decision scientist", "kpi",
     ],
     "💼 Business & Operations": [
         "business analyst", "business analysis", "operations analyst",
@@ -221,6 +230,18 @@ MATCH_KEYWORDS = {
         "business process manager", "process manager", "partnerships manager",
         "ad operation", "operations coordinator", "business coordinator",
         "operational excellence",
+        # Added 2026-10 (round 5): business-ops / operational-excellence world.
+        # "industrial engineer" is deliberate: candidate holds a B.Sc. in
+        # Industrial Engineering & Management.
+        "business ops", "operations excellence", "process excellence", "business excellence",
+        "continuous improvement", "lean six sigma", "six sigma", "process optimization",
+        "process optimisation", "chief of staff", "ceo office", "office of the ceo",
+        "business planning", "planning analyst", "performance management",
+        "program operations", "operations program", "strategic operations",
+        "transformation manager", "transformation program", "special projects",
+        "strategic projects", "industrial engineer", "inventory analyst",
+        "procurement analyst", "sourcing analyst", "deal desk",
+        "workforce management", "growth operations", "capacity planning",
     ],
     "🧩 Product Management": [
         "product manager", "product owner",
@@ -233,6 +254,9 @@ MATCH_KEYWORDS = {
         "monetization analyst", "monetization manager", "monetization",
         # Added 2026-09: Associate/Specialist variants
         "product associate", "growth associate",
+        # Added 2026-10 (round 5): junior / adjacent product-world titles
+        "product ops", "product coordinator", "product growth", "growth product",
+        "product intelligence",
     ],
     "💰 Finance & Investment": [
         "financial analyst", "investment analyst", "portfolio analyst",
@@ -251,6 +275,10 @@ MATCH_KEYWORDS = {
         "project manager", "program manager", "junior project manager",
         "delivery manager", "pmo analyst", "pmo coordinator",
         "project coordinator", "implementation manager", "project management",
+        # Added 2026-10 (round 5)
+        "project leader", "project lead", "projects manager", "project controller",
+        "project analyst", "program coordinator", "implementation specialist",
+        "business project manager", "operations project manager", "pmo manager",
     ],
     "🧭 Consulting": [
         "strategy consultant", "management consultant", "business consultant",
@@ -272,6 +300,8 @@ MATCH_KEYWORDS_HE = {
         # "מנתח/ת נתונים" were all rejected. "מנתח נתונים" is specific to data
         # (unlike bare "מנתח", which mostly returns מנתח מערכות / systems analysts).
         "אנליסט", "מנתח נתונים",
+        # Added 2026-10 (round 5): BI developer (candidate: SQL/Power BI/Looker)
+        "מפתח BI", "מפתחת BI",
     ],
     "💼 Business & Operations": [
         "אנליסט עסקי", "אנליסט תפעולי", "אנליסט תכנון", "אנליסט לוגיסטיקה",
@@ -282,6 +312,10 @@ MATCH_KEYWORDS_HE = {
         "אנליסט קטגוריה", "אנליסט שכר ותגמול",
         # Added 2026-10: both spellings of "operational excellence" are in use
         "מצוינות תפעולית", "מצויינות תפעולית", "תפעול עסקי",
+        # Added 2026-10 (round 5): process-improvement world + the degree title
+        "שיפור תהליכים", "ייעול תהליכים", "אנליסט תהליכים", "מנהל תהליכים",
+        "מהנדס תעשייה וניהול", "מהנדסת תעשייה וניהול", "הנדסת תעשייה וניהול",
+        "אנליסט מלאי", "ראש מטה",
     ],
     "🧩 Product Management": [
         "מנהל מוצר",
@@ -300,6 +334,7 @@ MATCH_KEYWORDS_HE = {
         # Added 2026-10: the common alternate spelling with an extra yod
         # ("פרוייקטים") is a different string and was never matched.
         "מנהל פרוייקטים", "מנהל פרוייקט", "רכז פרוייקטים",
+        "מתאם פרויקטים", "מתאם פרוייקטים", "ניהול פרויקטים", "ניהול פרוייקטים", "אנליסט פרויקטים",
     ],
     "🧭 Consulting": [
         "יועץ אסטרטגי", "יועץ עסקי", "יועץ ניהולי",
@@ -315,6 +350,9 @@ CATEGORY_EXCLUDE_KEYWORDS = {
     "📅 Project Management": [
         "technical", "r&d", "it project", "npi", "engineering",
         "release manager", "scrum", "agile",
+        # Added 2026-10: delivery/IT/construction project roles seen matching
+        "software project", "construction", "data center", "datacenter", "civil",
+        "electrical", "mechanical", "site manager", "infrastructure",
     ],
     # Generic "analyst" is a catch-all, so strip analysts from other domains.
     # Finance-desk analysts still match via the Finance & Investment category.
@@ -448,7 +486,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Max', "he": 'מקס', "url": 'https://www.max.co.il', "location": 'Bnei Brak (BBC)'},
         {"name": 'eToro', "url": 'https://www.etoro.com', "location": 'Bnei Brak (BBC)', "comeet": ('widget', '41.009', '14952452466D3DB7B61495240B91')},
         {"name": 'Payoneer', "url": 'https://www.payoneer.com', "location": 'Herzliya', "greenhouse": 'payoneer'},
-        {"name": 'Tipalti', "url": 'https://tipalti.com', "location": 'Herzliya / Glil Yam'},
+        {"name": 'Tipalti', "url": 'https://tipalti.com', "location": 'Herzliya / Glil Yam', "greenhouse": 'tipaltisolutions'},
         {"name": 'Pagaya', "url": 'https://pagaya.com', "location": 'Tel Aviv / Bnei Brak', "greenhouse": 'pagaya'},
         {"name": 'DataRails', "url": 'https://www.datarails.com', "location": 'Tel Aviv', "greenhouse": 'datarails'},
         {"name": 'Liquidity Group', "url": 'https://liquidity.com', "location": 'Tel Aviv'},
@@ -464,9 +502,9 @@ ISRAELI_COMPANIES = {
         {"name": 'Unit', "url": 'https://www.unit.co', "location": 'Tel Aviv', "ashby": 'unit'},
         {"name": 'Appcharge', "url": 'https://appcharge.com', "location": 'Tel Aviv'},
         {"name": 'nSure.ai', "url": 'https://www.nsure.ai', "location": 'Tel Aviv'},
-        {"name": 'BioCatch', "url": 'https://www.biocatch.com', "location": 'Tel Aviv'},
+        {"name": 'BioCatch', "url": 'https://www.biocatch.com', "location": 'Tel Aviv', "lever": 'biocatch'},
         {"name": 'ChargeAfter', "url": 'https://chargeafter.com', "location": 'Tel Aviv'},
-        {"name": 'Bridgewise', "url": 'https://www.bridgewise.com', "location": 'Tel Aviv'},
+        {"name": 'Bridgewise', "url": 'https://www.bridgewise.com', "location": 'Tel Aviv', "comeet": ('url', 'bridgewise', 'F9.009')},
         {"name": 'PayKey', "url": 'https://www.paykey.com', "location": 'Tel Aviv'},
         {"name": 'Nuvei (formerly SafeCharge)', "url": 'https://www.nuvei.com', "location": 'Ramat Gan'},
         {"name": 'Ballerine', "url": 'https://www.ballerine.com', "location": 'Tel Aviv'},
@@ -558,7 +596,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Crazy Labs', "url": 'https://www.crazylabs.com', "location": 'Tel Aviv', "comeet": ('widget', '32.00E', '23E8F811F0B360FB20142E8F8142E')},
         {"name": 'Beach Bum', "url": 'https://www.beachbum.com', "location": 'Tel Aviv', "ashby": 'beach-bum'},
         {"name": 'Own Company', "url": 'https://www.owndata.com', "location": 'Tel Aviv'},
-        {"name": 'Via Transportation', "url": 'https://ridewithvia.com', "location": 'Tel Aviv'},
+        {"name": 'Via Transportation', "url": 'https://ridewithvia.com', "location": 'Tel Aviv', "greenhouse": 'via'},
         {"name": 'Artlist', "url": 'https://artlist.io', "location": 'Tel Aviv'},
         {"name": 'Guesty', "url": 'https://www.guesty.com', "location": 'Tel Aviv', "comeet": ('widget', '10.000', '1030901050040401080')},
         {"name": 'Gloat', "url": 'https://www.gloat.com', "location": 'Tel Aviv', "comeet": ('widget', 'E5.000', '5E02340002F0017800234011A01780')},
@@ -601,7 +639,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Axonius', "url": 'https://www.axonius.com', "location": 'Tel Aviv', "greenhouse": 'axonius'},
         {"name": 'LivePerson', "url": 'https://www.liveperson.com', "location": 'Tel Aviv', "greenhouse": 'liveperson'},
         {"name": 'Cloudinary', "url": 'https://cloudinary.com', "location": 'Israel', "lever": 'cloudinary'},
-        {"name": 'Island', "url": 'https://island.io', "location": 'Tel Aviv'},
+        {"name": 'Island', "url": 'https://island.io', "location": 'Tel Aviv', "greenhouse": 'island'},
         {"name": 'Pyramid Analytics', "url": 'https://www.pyramidanalytics.com', "location": 'Tel Aviv'},
         {"name": 'vcita', "url": 'https://www.vcita.com', "location": 'Bat Yam'},
         {"name": 'SundaySky', "url": 'https://www.sundaysky.com', "location": 'Tel Aviv', "comeet": ('widget', '71.000', '1705C07307305C04508A02E07302E0')},
@@ -628,7 +666,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Equally AI', "url": 'https://equally.ai', "location": 'Tel Aviv'},
         {"name": 'illumex', "url": 'https://illumex.com', "location": 'Tel Aviv'},
         {"name": 'Bright Data', "url": 'https://brightdata.com', "location": 'Netanya'},
-        {"name": 'Armis', "url": 'https://www.armis.com', "location": 'Tel Aviv', "greenhouse": 'armissecurity'},
+        {"name": 'Armis', "url": 'https://www.armis.com', "location": 'Tel Aviv', "greenhouse": 'armissecurity', "smartrecruiters": 'ServiceNow'},
         {"name": 'Deep Instinct', "url": 'https://www.deepinstinct.com', "location": 'Tel Aviv'},
         {"name": 'Juno Journey', "url": 'https://junojourney.com', "location": 'Tel Aviv'},
         {"name": 'Tomorrow.io', "url": 'https://www.tomorrow.io', "location": 'Tel Aviv', "greenhouse": 'tomorrow'},
@@ -647,7 +685,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Plarium', "he": 'פלאריום', "url": 'https://plarium.com', "location": 'Herzliya'},
         {"name": 'Sapiens', "he": 'סאפיינס', "url": 'https://sapiens.com', "location": 'Holon (Azrieli Center)'},
         {"name": 'Perion Network', "he": 'פריון', "url": 'https://www.perion.com', "location": 'Holon (Azrieli Center)', "greenhouse": 'perionnetworkltd'},
-        {"name": 'Sisense', "url": 'https://www.sisense.com', "location": 'Ramat Gan', "greenhouse": 'sisense'},
+        {"name": 'Sisense', "url": 'https://www.sisense.com', "location": 'Ramat Gan', "ashby": 'sisense'},
         {"name": 'Kaltura', "url": 'https://corp.kaltura.com', "location": 'Ramat Gan', "smartrecruiters": 'kalturainc'},
         {"name": 'Atera', "url": 'https://www.atera.com', "location": 'Tel Aviv / Ramat Gan', "comeet": ('widget', '63.00B', '36B11176D614826D66D611171482DAC17ED'), "smartrecruiters": 'atera'},
     ],
@@ -732,7 +770,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Vayyar', "url": 'https://vayyar.com', "location": 'Yehud', "bamboohr": 'vayyar'},
     ],
     '🛡️ InsurTech': [
-        {"name": 'EasySend', "url": 'https://www.easysend.io', "location": 'Tel Aviv'},
+        {"name": 'EasySend', "url": 'https://www.easysend.io', "location": 'Tel Aviv', "comeet": ('url', 'easysend', 'D5.009')},
         {"name": 'Planck', "url": 'https://planckdata.com', "location": 'Tel Aviv'},
         {"name": 'Five Sigma', "url": 'https://www.five-sigma.com', "location": 'Tel Aviv'},
         {"name": 'Kovrr', "url": 'https://www.kovrr.com', "location": 'Tel Aviv'},
@@ -785,7 +823,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Belong.Life', "url": 'https://belong.life', "location": 'Petah Tikva'},
         {"name": 'Kahun', "url": 'https://www.kahun.com', "location": 'Tel Aviv'},
         {"name": 'K Health', "url": 'https://khealth.com', "location": 'Tel Aviv', "greenhouse": 'khealthcareers'},
-        {"name": 'Healthy.io', "url": 'https://healthy.io', "location": 'Tel Aviv'},
+        {"name": 'Healthy.io', "url": 'https://healthy.io', "location": 'Tel Aviv', "comeet": ('url', 'healthy', 'B4.004')},
         {"name": 'Vim', "url": 'https://getvim.com', "location": 'Tel Aviv', "greenhouse": 'vim'},
         {"name": 'Nucleai', "url": 'https://nucleai.ai', "location": 'Tel Aviv'},
         {"name": 'Binah.ai', "url": 'https://www.binah.ai', "location": 'Ramat Gan'},
@@ -801,7 +839,7 @@ ISRAELI_COMPANIES = {
         {"name": 'NeoGames', "url": 'https://www.neogames.com', "location": 'Tel Aviv'},
         {"name": 'StreamElements', "url": 'https://streamelements.com', "location": 'Tel Aviv'},
         {"name": 'Product Madness', "url": 'https://www.productmadness.com', "location": 'Tel Aviv'},
-        {"name": '888 Holdings (Evoke)', "url": 'https://jobs.888.com', "location": 'Herzliya'},
+        {"name": '888 Holdings (Evoke)', "url": 'https://jobs.888.com', "location": 'Herzliya', "comeet": ('widget', 'E2.001', '2E1E65019E98A3E6519E98A311461427')},
     ],
     '📚 EdTech': [
         {"name": 'JoyTunes', "he": 'ג׳וי-טיונס', "url": 'https://www.joytunes.com', "location": 'Tel Aviv'},
@@ -827,7 +865,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Partner Communications', "he": 'פרטנר', "url": 'https://www.partner.co.il', "location": 'Rosh HaAyin'},
         {"name": 'Bezeq', "he": 'בזק', "url": 'https://www.bezeq.co.il', "location": 'Tel Aviv'},
         {"name": 'Hot Mobile', "he": 'הוט מובייל', "url": 'https://www.hotmobile.co.il', "location": 'Yakum'},
-        {"name": 'Ceragon Networks', "url": 'https://www.ceragon.com', "location": 'Rosh HaAyin'},
+        {"name": 'Ceragon Networks', "url": 'https://www.ceragon.com', "location": 'Rosh HaAyin', "comeet": ('widget', 'D3.003', '3D3131FF4C01AC57A61AC51E98131FF4C')},
         {"name": 'NOVELSAT', "url": 'https://www.novelsat.com', "location": "Ra'anana"},
     ],
     '🎬 Media & Entertainment': [
@@ -835,7 +873,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Yes', "he": 'יס', "url": 'https://www.yes.co.il', "location": 'Kfar Saba'},
         {"name": 'Walla! Communications', "he": 'וואלה', "url": 'https://www.walla.co.il', "location": 'Tel Aviv'},
         {"name": 'Yedioth Ahronoth / Ynet', "he": 'ידיעות אחרונות / ynet', "url": 'https://www.ynet.co.il', "location": 'Tel Aviv'},
-        {"name": 'WSC Sports', "url": 'https://wsc-sports.com', "location": 'Ramat Gan'},
+        {"name": 'WSC Sports', "url": 'https://wsc-sports.com', "location": 'Ramat Gan', "comeet": ('widget', '93.007', '39711F3AC5AC539701CB81CB8204FE5C')},
         {"name": 'Verbit', "url": 'https://verbit.ai', "location": 'Tel Aviv'},
         {"name": 'Waves Audio', "url": 'https://www.waves.com', "location": 'Tel Aviv'},
         {"name": 'Promo.com', "url": 'https://www.promo.com', "location": 'Tel Aviv'},
@@ -870,7 +908,7 @@ ISRAELI_COMPANIES = {
         {"name": 'StarkWare', "url": 'https://starkware.co', "location": 'Netanya'},
         {"name": 'ZenGo', "url": 'https://zengo.com', "location": 'Tel Aviv'},
         {"name": 'Certora', "url": 'https://www.certora.com', "location": 'Tel Aviv'},
-        {"name": 'Blockaid', "url": 'https://www.blockaid.io', "location": 'Tel Aviv'},
+        {"name": 'Blockaid', "url": 'https://www.blockaid.io', "location": 'Tel Aviv', "comeet": ('url', 'blockaid', '69.00B')},
         {"name": 'Fordefi', "url": 'https://www.fordefi.com', "location": 'Tel Aviv'},
         {"name": 'Chaos Labs', "url": 'https://chaoslabs.xyz', "location": 'Tel Aviv'},
     ],
