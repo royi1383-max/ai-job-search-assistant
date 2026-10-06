@@ -41,6 +41,7 @@ SOURCE_COLORS = {
     "JobMaster":  "#d946ef",
     "Comeet":     "#f97316",
     "Ashby":      "#7c3aed",
+    "Workday":    "#0073e6",
     "Workable":   "#0056f2",
     "Adam Total": "#0891b2",
 }
@@ -171,7 +172,7 @@ def _save_first_seen(data: dict) -> None:
 
 
 _SOURCE_PRIORITY = {name: i for i, name in enumerate([
-    "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable",
+    "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable",
     "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn",
 ])}
 
@@ -663,6 +664,56 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
         return []
 
 
+# ── Workday public CXS API ────────────────────────────────────────────────────
+# Every {tenant}.wd{N}.myworkdayjobs.com careers site exposes an unauthenticated
+# JSON search endpoint. Entries are (tenant, wd_number, site, company_name);
+# config.ISRAELI_COMPANIES entries tagged `"workday": (tenant, wd, site)` are
+# merged in by _merge_config_boards. Postings carry no description in the list
+# response, so matching relies on the title alone.
+WORKDAY_BOARDS: list[tuple] = []
+_WORKDAY_PAGE = 20          # server-side max page size
+_WORKDAY_MAX_PAGES = 5
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_workday(tenant: str, wd: str, site: str, company: str) -> list[dict]:
+    """Fetch Israel-related jobs from one Workday site (cached by board)."""
+    base = f"https://{tenant}.wd{wd}.myworkdayjobs.com"
+    api = f"{base}/wday/cxs/{tenant}/{site}/jobs"
+    headers = {**HEADERS, "Content-Type": "application/json", "Accept": "application/json"}
+    results: list[dict] = []
+    try:
+        for page in range(_WORKDAY_MAX_PAGES):
+            r = requests.post(
+                api, headers=headers, timeout=12,
+                json={"appliedFacets": {}, "limit": _WORKDAY_PAGE,
+                      "offset": page * _WORKDAY_PAGE, "searchText": "Israel"},
+            )
+            if r.status_code != 200:
+                break
+            data = r.json()
+            postings = data.get("jobPostings") or []
+            for p in postings:
+                path = p.get("externalPath", "")
+                # "Posted 30+ Days Ago" -> "30 Days Ago" so the day count parses.
+                posted = (p.get("postedOn") or "").replace("+", "")
+                results.append({
+                    "id": f"wd_{_stable_hash(tenant + path)}",
+                    "title": p.get("title", ""),
+                    "company": company,
+                    "location": p.get("locationsText", ""),
+                    "source": "Workday",
+                    "url": f"{base}/{site}{path}",
+                    "description": "",
+                    "date": _parse_date_str(posted),
+                })
+            if len(postings) < _WORKDAY_PAGE or (page + 1) * _WORKDAY_PAGE >= data.get("total", 0):
+                break
+    except Exception:
+        return results
+    return results
+
+
 # ── Adam Total scraper ────────────────────────────────────────────────────────
 # Israeli multi-tenant ATS used by large non-tech employers (Harel Insurance,
 # CBC Israel/Coca-Cola, etc). No public JSON API — server-rendered HTML per
@@ -744,6 +795,9 @@ def _merge_config_boards() -> None:
             comeet = c.get("comeet")
             if comeet and tuple(comeet) not in COMEET_BOARDS:
                 COMEET_BOARDS.append(tuple(comeet))
+            wd = c.get("workday")
+            if wd and not any(tuple(wd) == b[:3] for b in WORKDAY_BOARDS):
+                WORKDAY_BOARDS.append((*wd, c["name"]))
 
 
 _merge_config_boards()
@@ -1013,6 +1067,8 @@ def search_jobs(
         fetch_tasks += [lambda k=kind, a=a, b=b: _fetch_comeet(k, a, b) for kind, a, b in COMEET_BOARDS]
     if "Ashby" in sources:
         fetch_tasks += [lambda b=board: _fetch_ashby(b) for board in ASHBY_BOARDS]
+    if "Workday" in sources:
+        fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
     if "LinkedIn" in sources:
         fetch_tasks += [lambda q=query: _fetch_linkedin(q, li_loc) for query in queries]
     if "Workable" in sources:
@@ -1299,8 +1355,8 @@ def _render_jobs(lang: str):
     with col_src:
         sources = st.multiselect(
             "מקורות" if lang == "he" else "Sources",
-            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable", "Adam Total", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
-            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workable", "Adam Total", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable", "Adam Total", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable", "Adam Total", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
             label_visibility="collapsed",
         )
 
