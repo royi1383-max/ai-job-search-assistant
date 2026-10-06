@@ -130,7 +130,9 @@ def _parse_date_str(s: str) -> str:
     m = _re.search(r'לפני\s+(\d+)\s+שבוע', s) or _re.search(r'(\d+)\s*weeks?\s*ago', sl)
     if m:
         return (today - timedelta(weeks=int(m.group(1)))).strftime("%Y-%m-%d")
-    m = _re.search(r'לפני\s+(\d+)\s+ימי?', s) or _re.search(r'(\d+)\s*days?\s*ago', sl)
+    # AllJobs shows bare "3 ימים" (no "לפני").
+    m = _re.search(r'לפני\s+(\d+)\s+ימי?', s) or _re.search(r'(\d+)\s*days?\s*ago', sl) \
+        or _re.fullmatch(r'(\d+)\s*ימים?', s)
     if m:
         return (today - timedelta(days=int(m.group(1)))).strftime("%Y-%m-%d")
     if "היום" in s or "שעה" in s or "שעות" in s or "דקה" in s or "דקות" in s or "hour" in sl or "minute" in sl or "today" in sl:
@@ -587,16 +589,34 @@ def _fetch_comeet(kind: str, a: str, b: str) -> list[dict]:
 
 # ── AllJobs scraper ───────────────────────────────────────────────────────────
 
+# AllJobs filters by numeric city id (comma-separated for several). `position`
+# is a category id, NOT free text — free text goes in `freetxt`. Sending the
+# query as Position (the old behavior) is silently dropped by a redirect and
+# every query returned the same generic newest-jobs list.
+_ALLJOBS_CITY_IDS = {
+    "תל אביב": "779", "תל אביב יפו": "779", "רמת גן": "789", "בני ברק": "780",
+    "גבעתיים": "782", "הרצליה": "712", "פתח תקווה": "786", "חולון": "783",
+    "רעננה": "721", "כפר סבא": "714", "הוד השרון": "722", "ראשון לציון": "787",
+}
+# "Center" search maps to alljobs_loc="תל אביב"; widen it to the open cities
+# (Tel Aviv, Ramat Gan, Bnei Brak, Givatayim, Herzliya, Petah Tikva, Holon).
+# _filter_by_location still runs downstream, so over-fetching is harmless.
+_ALLJOBS_CENTER_IDS = "779,789,780,782,712,786,783"
+
+
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
 def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = "") -> list[dict]:
     try:
         from bs4 import BeautifulSoup
         q = requests.utils.quote(query)
-        loc = requests.utils.quote(location) if location and location.lower() not in ("all israel", "") else ""
-        exp_param = f"&Experience={exp_code}" if exp_code else ""
+        loc_key = (location or "").strip()
+        if loc_key == "תל אביב":
+            city_ids = _ALLJOBS_CENTER_IDS
+        else:
+            city_ids = _ALLJOBS_CITY_IDS.get(loc_key, "")
         url = (
-            f"https://www.alljobs.co.il/SearchResultsGuest.aspx"
-            f"?FromGoogle=True&Position={q}&City={loc}{exp_param}&Days=7"
+            "https://www.alljobs.co.il/SearchResultsGuest.aspx"
+            f"?page=1&position=&type=&source=&duration=&region=&freetxt={q}&city={city_ids}"
         )
         r = requests.get(url, headers=HEADERS, timeout=10)
         if r.status_code != 200:
@@ -618,8 +638,10 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
                 ".job-content-top-title-highlight .T14 a, .job-content-top-title .T14 a"
             )
             loc_el = card.select_one(".job-content-top-location")
+            # City names sit inside <a> tags, so a non-recursive read returned ""
+            # and every job was labeled with the searched city.
             loc_text = (
-                "".join(t for t in loc_el.find_all(string=True, recursive=False)).strip()
+                loc_el.get_text(" ", strip=True).replace("מיקום המשרה:", "").strip()
                 if loc_el else ""
             )
             desc_el = card.select_one(".job-content-top-desc")
