@@ -38,3 +38,4 @@ data/job_feedback.json
 data/discovered_boards.json
 data/job_first_seen.json
 *.tmp
+data/browser_profile/

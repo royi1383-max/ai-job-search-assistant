@@ -44,6 +44,7 @@ SOURCE_COLORS = {
     "Ashby":      "#7c3aed",
     "Workday":    "#0073e6",
     "Amazon":     "#ff9900",
+    "HireMe":     "#14b8a6",
     "Workable":   "#0056f2",
     "Adam Total": "#0891b2",
     "BambooHR":   "#84bd00",
@@ -176,7 +177,7 @@ def _save_first_seen(data: dict) -> None:
 
 _SOURCE_PRIORITY = {name: i for i, name in enumerate([
     "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable",
-    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn",
+    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn", "HireMe",
 ])}
 
 
@@ -1288,6 +1289,75 @@ def _fetch_amazon() -> list[dict]:
         return []
 
 
+# HireMe (hiremetech.com): an Israeli tech-jobs aggregator with a JSON API. The
+# employer name is hidden unless logged in, so this source reads the session
+# saved by `python -m tools.site_login hiremetech` (a dedicated Chrome profile;
+# no password is stored). Without that login the source is skipped.
+_HIREME_BASE = "https://hiremetech.com"
+_HIREME_LOCK = __import__("threading").Lock()    # one Chrome per profile at a time
+HIREME_STATUS = {"state": "unknown"}              # unknown | ok | not_logged_in | expired
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_hiremetech(queries: tuple) -> list[dict]:
+    profile = os.path.join(DATA_DIR, "browser_profile", "hiremetech")
+    if not os.path.isdir(profile):
+        HIREME_STATUS["state"] = "not_logged_in"
+        return []
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return []
+    out, seen = [], set()
+    with _HIREME_LOCK:
+        try:
+            with sync_playwright() as pw:
+                ctx = pw.chromium.launch_persistent_context(
+                    profile, channel="chrome", headless=True,
+                    ignore_default_args=["--enable-automation"],
+                    args=["--disable-blink-features=AutomationControlled"])
+                try:
+                    if ctx.request.get(f"{_HIREME_BASE}/api/auth/me", timeout=30000).status != 200:
+                        HIREME_STATUS["state"] = "expired"
+                        return []
+                    HIREME_STATUS["state"] = "ok"
+                    for q in queries:
+                        for page_no in (1, 2):
+                            r = ctx.request.get(f"{_HIREME_BASE}/api/jobs/search", params={
+                                "page": page_no, "size": 100, "sort_by": "posted_date", "sort_order": "desc",
+                                "country": "Israel", "israeli": "true", "title": q}, timeout=40000)
+                            if r.status != 200:
+                                break
+                            data = r.json()
+                            jobs = data.get("jobs", [])
+                            for j in jobs:
+                                if j["id"] in seen:
+                                    continue
+                                seen.add(j["id"])
+                                loc = j.get("location") or {}
+                                city = loc.get("city") or (loc.get("basic") or {}).get("display_name") or ""
+                                country = loc.get("country") or ""
+                                company = (j.get("company_name") or "").strip()
+                                out.append({
+                                    "id": f"hm_{j['id']}",
+                                    "title": j.get("title", ""),
+                                    "company": "" if company.lower() == "confidential" else company,
+                                    "location": f"{city}, {country}" if country and country != "Israel" else city,
+                                    "source": "HireMe",
+                                    "url": j.get("site_url") or j.get("job_url") or "",
+                                    "description": _strip_html(" ".join(filter(None, [
+                                        j.get("description"), j.get("requirements")])))[:6000],
+                                    "date": (j.get("posted_date") or "")[:10],
+                                })
+                            if not data.get("pagination", {}).get("has_more") or len(jobs) < 100:
+                                break
+                finally:
+                    ctx.close()
+        except Exception:
+            return out
+    return out
+
+
 def _load_linkedin_company_ids() -> dict[str, str]:
     """{company name: LinkedIn numeric id}, produced by tools/discover_linkedin_ids.py."""
     try:
@@ -1368,7 +1438,7 @@ def _fetch_workable(query: str, location: str = "Israel") -> list[dict]:
         return []
 
 
-ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"]
+ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster", "HireMe"]
 
 
 # ── Aggregator ────────────────────────────────────────────────────────────────
@@ -1420,6 +1490,8 @@ def search_jobs(
         fetch_tasks += [lambda b=board: _fetch_ashby(b) for board in ASHBY_BOARDS]
     if "Amazon" in sources:
         fetch_tasks.append(_fetch_amazon)
+    if "HireMe" in sources:
+        fetch_tasks.append(lambda: _fetch_hiremetech(tuple(queries)))
     if "Workday" in sources:
         fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
     if "LinkedIn" in sources:
@@ -1793,7 +1865,7 @@ _SITE_TYPES = {
     "company": ("אתר קריירה של החברה", "Company career site",
                 {"Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday",
                  "Workable", "BambooHR", "Adam Total", "Amazon", "Career Page"}),
-    "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster"}),
+    "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster", "HireMe"}),
     "network": ("רשת מקצועית", "Professional network", {"LinkedIn"}),
 }
 
@@ -2019,6 +2091,10 @@ def _render_jobs(lang: str):
         st.caption(f"🕒 {'עודכן' if lang == 'he' else 'Updated'} {ago} ({how})"
                    + (f" · 🆕 {n_new} " + ("חדשות מאז הביקור האחרון" if lang == "he" else "new since your last visit")
                       if n_new else ""))
+
+    if HIREME_STATUS["state"] in ("expired", "not_logged_in"):
+        st.warning("HireMe: ההתחברות פגה — הרץ python -m tools.site_login hiremetech" if lang == "he"
+                   else "HireMe: login expired — run python -m tools.site_login hiremetech")
 
     filtered = _result_filters(jobs, lang)
 
