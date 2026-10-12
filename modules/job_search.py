@@ -7,7 +7,7 @@ import concurrent.futures
 import requests
 import streamlit as st
 from datetime import datetime, timedelta
-from modules import matching
+from modules import matching, auto_refresh
 from config import (
     JOB_SEARCH_CACHE_TTL, DATA_DIR, APPLICATIONS_PATH,
     ROLE_CATEGORIES, PRIMARY_QUERIES, MATCH_KEYWORDS,
@@ -1368,6 +1368,9 @@ def _fetch_workable(query: str, location: str = "Israel") -> list[dict]:
         return []
 
 
+ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"]
+
+
 # ── Aggregator ────────────────────────────────────────────────────────────────
 
 def search_jobs(
@@ -1709,12 +1712,15 @@ def render_job_card(job: dict, lang: str, key_prefix: str = "") -> None:
         f'{desc}{"..." if len(desc_raw) > 220 else ""}</div>'
     ) if desc else ""
 
+    new_badge = (' <span style="background:#14532d;color:#4ade80;border-radius:6px;padding:1px 8px;'
+                 'font-size:0.72rem;margin-inline-start:6px">NEW</span>') if job.get("_new") else ""
+
     with st.container():
         st.markdown(
             f'<div class="job-card">'
             f'<div style="display:flex;justify-content:space-between;align-items:flex-start">'
             f'<div>'
-            f'<span style="font-size:1.05rem;font-weight:600;color:#e6edf3">{title}</span><br>'
+            f'<span style="font-size:1.05rem;font-weight:600;color:#e6edf3">{title}</span>{new_badge}<br>'
             f'<span style="color:#6b7280;font-size:0.9rem">{company}</span>'
             f'{loc_part}{date_part}{fs_part}'
             f'</div>'
@@ -1850,6 +1856,7 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
                                       value=True, key="rf_undated")
         hide_anon = r3[1].checkbox(L("הסתר משרות חסויות (בלי שם חברה)", "Hide confidential (no company name)"),
                                    value=False, key="rf_anon")
+        only_new = r3[0].checkbox(L("רק חדשות מאז הביקור האחרון", "Only new since last visit"), value=False, key="rf_onlynew")
         show_hidden = r3[2].checkbox(L("הצג שסימנתי כלא רלוונטי", "Show ones I rejected"), value=False, key="rf_showhidden")
         r3[2].button(L("איפוס", "Reset"), on_click=_reset_result_filters, key="rf_reset_btn")
 
@@ -1878,6 +1885,8 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
         if srcs and j["source"] not in srcs:
             continue
         if hide_anon and not (j.get("company") or "").strip():
+            continue
+        if only_new and not j.get("_new"):
             continue
         if not show_hidden and (marks.get(_feedback_key(j)) or {}).get("label") == "irrelevant":
             continue
@@ -1937,8 +1946,8 @@ def _render_jobs(lang: str):
     with col_src:
         sources = st.multiselect(
             "מקורות" if lang == "he" else "Sources",
-            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
-            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            ALL_SOURCES,
+            default=ALL_SOURCES,
             label_visibility="collapsed",
         )
 
@@ -1973,12 +1982,43 @@ def _render_jobs(lang: str):
             st.session_state.job_results = jobs
             st.session_state.job_query = ", ".join(queries[:3])
             st.session_state.selected_categories = selected_categories
+            auto_refresh.save_settings(selected_categories, exp_level, sources, custom_role)
+            auto_refresh.save_results(jobs, auto=False)
+            st.session_state.new_job_ids = (
+                st.session_state.get("new_job_ids", set()) | auto_refresh.mark_new([j["id"] for j in jobs]))
+            st.session_state.results_ts = datetime.now().isoformat(timespec="seconds")
+            st.session_state.results_auto = False
+
+    # Opening the page: show the latest stored results (written by the
+    # background refresh or the last manual search) instead of an empty page.
+    if "job_results" not in st.session_state:
+        saved = auto_refresh.load_results()
+        if saved and saved["jobs"]:
+            st.session_state.job_results = saved["jobs"]
+            st.session_state.results_ts = saved["ts"]
+            st.session_state.results_auto = saved.get("auto", False)
+            st.session_state.new_job_ids = auto_refresh.mark_new([j["id"] for j in saved["jobs"]])
 
     jobs = st.session_state.get("job_results", [])
+    new_ids = st.session_state.get("new_job_ids", set())
+    for j in jobs:
+        j["_new"] = j["id"] in new_ids
 
     if not jobs:
         st.info("לא נמצאו משרות — לחץ חפש." if lang == "he" else "No results yet — click Search.")
         return
+
+    ts = st.session_state.get("results_ts")
+    if ts:
+        hrs = auto_refresh.age_hours(ts)
+        ago = (f"לפני {int(hrs * 60)} דקות" if hrs < 1 else f"לפני {int(hrs)} שעות") if lang == "he" else (
+            f"{int(hrs * 60)} min ago" if hrs < 1 else f"{int(hrs)} h ago")
+        how = ("רענון אוטומטי" if lang == "he" else "auto-refresh") if st.session_state.get("results_auto") else (
+            "חיפוש ידני" if lang == "he" else "manual search")
+        n_new = sum(1 for j in jobs if j.get("_new"))
+        st.caption(f"🕒 {'עודכן' if lang == 'he' else 'Updated'} {ago} ({how})"
+                   + (f" · 🆕 {n_new} " + ("חדשות מאז הביקור האחרון" if lang == "he" else "new since your last visit")
+                      if n_new else ""))
 
     filtered = _result_filters(jobs, lang)
 

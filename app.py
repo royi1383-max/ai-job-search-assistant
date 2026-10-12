@@ -385,6 +385,8 @@ def page_offers():
 
 # ── Router ──────────────────────────────────────────────────────────────────
 _init_state()
+from modules import auto_refresh  # background job refresh (one thread per server process)
+auto_refresh.start()
 render_sidebar()
 
 page = st.session_state.page

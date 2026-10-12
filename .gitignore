@@ -29,3 +29,12 @@ generated_companies.py
 
 # Source spreadsheet already encoded into config.py — not needed in the repo
 grand_master_gush_dan_all_sectors_map.xlsx
+
+# Generated per-user state
+data/last_results.json
+data/search_settings.json
+data/seen_job_ids.json
+data/job_feedback.json
+data/discovered_boards.json
+data/job_first_seen.json
+*.tmp
