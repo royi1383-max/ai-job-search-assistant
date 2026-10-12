@@ -7,6 +7,7 @@ import concurrent.futures
 import requests
 import streamlit as st
 from datetime import datetime, timedelta
+from modules import matching
 from config import (
     JOB_SEARCH_CACHE_TTL, DATA_DIR, APPLICATIONS_PATH,
     ROLE_CATEGORIES, PRIMARY_QUERIES, MATCH_KEYWORDS,
@@ -44,6 +45,7 @@ SOURCE_COLORS = {
     "Workday":    "#0073e6",
     "Workable":   "#0056f2",
     "Adam Total": "#0891b2",
+    "BambooHR":   "#84bd00",
 }
 
 CENTER_CITIES = [
@@ -173,16 +175,38 @@ def _save_first_seen(data: dict) -> None:
 
 _SOURCE_PRIORITY = {name: i for i, name in enumerate([
     "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable",
-    "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn",
+    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn",
 ])}
 
 
+_COMPANY_NOISE = {
+    "בעמ", "ltd", "limited", "inc", "llc", "corp", "corporation", "co", "group",
+    "קבוצת", "קבוצה", "חברת", "technologies", "technology", "tech", "טכנולוגיות",
+    "israel", "ישראל", "ופיננסים", "the",
+}
+
+
+def _norm_text(s: str) -> str:
+    s = (s or "").lower().strip()
+    s = re.sub(r"[^\w\s]", "", s)
+    return re.sub(r"\s+", " ", s)
+
+
+def _company_key(name: str) -> str:
+    """Boards spell the same employer differently ("Hello Heart"/"Helloheart",
+    "X בע"מ"/"X"): drop legal/filler words and spaces so those compare equal."""
+    return "".join(t for t in _norm_text(name).split() if t not in _COMPANY_NOISE)
+
+
 def _job_dedup_key(job: dict) -> tuple:
-    def norm(s: str) -> str:
-        s = (s or "").lower().strip()
-        s = re.sub(r"[^\w\s]", "", s)
-        return re.sub(r"\s+", " ", s)
-    return (norm(job.get("company")), norm(job.get("title")))
+    title = _norm_text(job.get("title"))
+    company = _company_key(job.get("company"))
+    if company:
+        return (company, title)
+    # Anonymous listing (agency / confidential): same generic title in a
+    # different city is a different job, so keep the first city in the key.
+    city = re.split(r"[,|]", job.get("location") or "")[0].strip().lower()
+    return ("", title, city)
 
 
 def _cross_source_dedup(jobs: list[dict]) -> list[dict]:
@@ -194,6 +218,17 @@ def _cross_source_dedup(jobs: list[dict]) -> list[dict]:
     groups: dict[tuple, list[dict]] = {}
     for j in jobs:
         groups.setdefault(_job_dedup_key(j), []).append(j)
+
+    # An anonymous copy of a *specific* title (long enough not to be a generic
+    # "Data Analyst") folds into the named company's copy of the same title.
+    named_by_title: dict[str, tuple] = {}
+    for key in groups:
+        if key[0]:
+            named_by_title.setdefault(key[1], key)
+    for key in [k for k in groups if not k[0] and len(k[1]) >= 25]:
+        target = named_by_title.get(key[1])
+        if target:
+            groups[target].extend(groups.pop(key))
 
     def rank(j: dict):
         prior = first_seen_store.get(str(j.get("id", "")))
@@ -222,6 +257,51 @@ def _tag_first_seen(jobs: list[dict]) -> list[dict]:
     if changed:
         _save_first_seen(seen)
     return jobs
+
+
+# How long a listing stays eligible after WE first saw it. Once a job crosses
+# this age it is dropped for good: the first-seen store keeps its original
+# date forever, so the job stays filtered out on every later search even
+# though it may still be live on the source board.
+FIRST_SEEN_MAX_AGE_DAYS = 7
+
+
+def _iso_or_empty(d) -> str:
+    """Normalize a value to a sortable YYYY-MM-DD, or "" if it isn't one.
+    Guards the sort against corrupt store entries, which would otherwise
+    string-compare above every real date."""
+    d = (d or "").strip()
+    try:
+        datetime.strptime(d, "%Y-%m-%d")
+        return d
+    except ValueError:
+        return ""
+
+
+def _freshness_key(j: dict) -> tuple:
+    """Newest first_seen first; source posted-date breaks ties within a day."""
+    return (_iso_or_empty(j.get("first_seen")), _iso_or_empty(j.get("date")))
+
+
+def _filter_by_first_seen(jobs: list[dict], days: int = FIRST_SEEN_MAX_AGE_DAYS) -> list[dict]:
+    """Drop listings we first observed more than `days` days ago.
+
+    Applied after _tag_first_seen(), so every job carries a first_seen date.
+    This is deliberately independent of the source's own "posted" date, which
+    several Israeli boards bump on a rolling basis (see _tag_first_seen)."""
+    cutoff = datetime.now() - timedelta(days=days)
+    result = []
+    for j in jobs:
+        fs = j.get("first_seen") or ""
+        if not fs:
+            result.append(j)  # never tagged → keep, _tag_first_seen will date it
+            continue
+        try:
+            if datetime.strptime(fs, "%Y-%m-%d") >= cutoff:
+                result.append(j)
+        except ValueError:
+            result.append(j)
+    return result
 
 
 def _filter_by_date(jobs: list[dict], days: int = 7) -> list[dict]:
@@ -320,6 +400,8 @@ GREENHOUSE_BOARDS = [
     # Added 2026-08 company-DB expansion (verified live, tested 2026-08)
     "oasissecurity", "apiiro", "sweetsecurity", "lightrun", "saltsecurity",
     "khealthcareers", "vim",
+    # Added 2026-09 source expansion (verified live + Israel-located jobs, tested 2026-09)
+    "aidocmedical", "guardz", "capitolis", "safebreach",
 ]
 
 
@@ -435,7 +517,8 @@ def _fetch_smartrecruiters(company: str) -> list[dict]:
 # a same-name slug can belong to an unrelated global company (e.g. "aleph"
 # resolves to a US FP&A startup, not the Israeli Aleph VC — excluded).
 ASHBY_BOARDS = ["lemonade", "honeybook", "redis", "nexxen", "aquant", "glow", "beach-bum", "chamelio", "moonactive", "snappy",
-                "finout", "singular"]  # added 2026-08 company-DB expansion (verified live)
+                "finout", "singular",  # added 2026-08 company-DB expansion (verified live)
+                "unit"]  # added 2026-09 source expansion (verified live, Israel-located jobs)
 
 
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
@@ -532,6 +615,9 @@ COMEET_BOARDS = [
     ("url", "voyantis", "86.00B"),
     ("url", "windward", "31.002"),
     ("url", "leverate", "02.004"),
+    # Added 2026-09 source expansion (verified live, tested 2026-09)
+    ("url", "port", "59.004"),
+    ("url", "groundcover", "88.008"),
 ]
 
 
@@ -641,10 +727,16 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
             loc_el = card.select_one(".job-content-top-location")
             # City names sit inside <a> tags, so a non-recursive read returned ""
             # and every job was labeled with the searched city.
-            loc_text = (
-                loc_el.get_text(" ", strip=True).replace("מיקום המשרה:", "").strip()
-                if loc_el else ""
-            )
+            region_links = loc_el.select(".job-regions-content a") if loc_el else []
+            if region_links:
+                # multi-city job: the visible text is the "מספר מקומות" label;
+                # the real cities live in the hidden regions box
+                loc_text = ", ".join(a.get_text(" ", strip=True) for a in region_links)
+            else:
+                loc_text = (
+                    loc_el.get_text(" ", strip=True).replace("מיקום המשרה:", "").strip()
+                    if loc_el else ""
+                )
             desc_el = card.select_one(".job-content-top-desc")
             date_el = card.select_one(".job-content-top-date")
             href = link_el.get("href", "") if link_el else ""
@@ -769,6 +861,18 @@ def _fetch_adamtotal(token: str, company_name: str) -> list[dict]:
         return []
 
 
+# ── BambooHR public API ───────────────────────────────────────────────────────
+# BambooHR's hosted careers page exposes a public JSON board at
+# {slug}.bamboohr.com/careers/list. Most Israeli tech companies don't use it
+# (they run BambooHR for HR/payroll only and post jobs through a separate ATS),
+# so a company having a BambooHR *account* doesn't mean this board exists —
+# swept ~150 Israeli company-name slugs (tested 2026-09); most either 404,
+# redirect to bamboohr.com's own marketing site (no such tenant), or resolve to
+# an unrelated/demo tenant with foreign or placeholder job data (e.g. "monday"
+# and "trax" 200 but return BambooHR's own demo postings, not the real
+# companies). Only entries below were confirmed live with real Israel-located
+# postings.
+BAMBOOHR_BOARDS = ["cyabra", "vayyar"]
 
 
 # ── Boards tagged in config.ISRAELI_COMPANIES ────────────────────────────────
@@ -801,6 +905,46 @@ def _merge_config_boards() -> None:
 
 
 _merge_config_boards()
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_bamboohr(slug: str) -> list[dict]:
+    """Fetch ALL jobs from one BambooHR hosted careers board (cached by slug only).
+    The list endpoint doesn't include a description or posted-date field (only
+    id/title/department/location) — same limitation as SmartRecruiters above.
+    """
+    try:
+        url = f"https://{slug}.bamboohr.com/careers/list"
+        r = requests.get(url, headers=HEADERS, timeout=8)
+        if r.status_code != 200:
+            return []
+        data = r.json().get("result", [])
+        results = []
+        for job in data:
+            job_id = job.get("id", "")
+            # BambooHR job titles come with non-breaking spaces (\xa0) baked in
+            # instead of regular ones — normalize or keyword matching misses them.
+            title = (job.get("jobOpeningName") or "").replace("\xa0", " ").strip()
+            if not title:
+                continue
+            loc = job.get("location") or {}
+            city, state = loc.get("city"), loc.get("state")
+            location = ", ".join(p for p in (city, state) if p)
+            results.append({
+                "id": f"bh_{slug}_{job_id}",
+                "title": title,
+                "company": slug.replace("-", " ").title(),
+                "location": location,
+                "source": "BambooHR",
+                "url": f"https://{slug}.bamboohr.com/careers/{job_id}",
+                "description": "",
+                "date": "",  # list endpoint doesn't expose a posted-date field
+            })
+        return results
+    except Exception:
+        return []
+
+
 # ── Drushim scraper ───────────────────────────────────────────────────────────
 
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
@@ -849,7 +993,11 @@ def _fetch_drushim(query: str, location: str = "", exp_code: str = "0") -> list[
             full_url = (base + href) if href.startswith("/") else href
             loc_raw = loc_el.get_text(strip=True) if loc_el else ""
             if not loc_raw and meta_rows:
-                loc_raw = meta_rows[0].get_text(strip=True)          # first meta row = city
+                # first meta row = city; multi-city jobs list every city in a
+                # tooltip — read those items instead of the "מספר מקומות" label
+                items = meta_rows[0].select('[class*="job-card-meta-tooltip"][class*="__item"]')
+                loc_raw = ("|".join(i.get_text(" ", strip=True) for i in items)
+                           if items else meta_rows[0].get_text(" ", strip=True))
             company_name = company_el.get_text(strip=True) if company_el else ""
             if not company_name and logo_el is not None:
                 company_name = re.sub(r"^לוגו של\s*", "", (logo_el.get("alt") or "").strip())
@@ -914,8 +1062,8 @@ def _fetch_jobmaster(query: str, location: str = "") -> list[dict]:
             results.append({
                 "id": f"jm_{_stable_hash(title + href)}",
                 "title": title,
-                "company": company_el.text.strip() if company_el else "",
-                "location": loc_el.text.strip() if loc_el else location,
+                "company": _clean_location(company_el.text) if company_el else "",
+                "location": _clean_location(loc_el.text) if loc_el else location,
                 "source": "JobMaster",
                 "url": full_url or url,
                 "description": desc_el.text.strip()[:300] if desc_el else "",
@@ -977,6 +1125,48 @@ def _fetch_linkedin(query: str, location: str = "Israel") -> list[dict]:
             results.extend(page)
             if len(page) < 25:
                 break
+        return results
+    except Exception:
+        return []
+
+
+def _load_linkedin_company_ids() -> dict[str, str]:
+    """{company name: LinkedIn numeric id}, produced by tools/discover_linkedin_ids.py."""
+    try:
+        with open(os.path.join(DATA_DIR, "linkedin_company_ids.json"), encoding="utf-8") as f:
+            return {name: v["id"] for name, v in json.load(f).items()}
+    except Exception:
+        return {}
+
+
+LINKEDIN_COMPANY_IDS = _load_linkedin_company_ids()
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_linkedin_company(company_id: str, company_name: str) -> list[dict]:
+    """Every recent Israel listing of one company, via LinkedIn's company filter.
+
+    Covers employers with no public ATS board (banks, insurers, consultancies):
+    unlike a keyword search this returns that company's own postings only.
+    """
+    try:
+        from bs4 import BeautifulSoup
+        results = []
+        for start in (0, 25):
+            r = requests.get(
+                "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search",
+                params={"f_C": company_id, "location": "Israel", "start": start,
+                        "count": 25, "sortBy": "DD", "f_TPR": "r604800"},
+                headers=HEADERS, timeout=12,
+            )
+            if r.status_code != 200:
+                break
+            page = _parse_linkedin_cards(BeautifulSoup(r.text, "html.parser"), "Israel")
+            results.extend(page)
+            if len(page) < 25:
+                break
+        for j in results:
+            j["company"] = j["company"] or company_name
         return results
     except Exception:
         return []
@@ -1071,12 +1261,16 @@ def search_jobs(
         fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
     if "LinkedIn" in sources:
         fetch_tasks += [lambda q=query: _fetch_linkedin(q, li_loc) for query in queries]
+        fetch_tasks += [lambda i=cid, n=name: _fetch_linkedin_company(i, n)
+                        for name, cid in LINKEDIN_COMPANY_IDS.items()]
     if "Workable" in sources:
         fetch_tasks += [lambda q=query: _fetch_workable(q, li_loc) for query in queries]
     if "AllJobs" in sources:
         fetch_tasks += [lambda q=query: _fetch_alljobs(q, alljobs_loc, alljobs_exp) for query in queries]
     if "Adam Total" in sources:
         fetch_tasks += [lambda tok=token, co=company: _fetch_adamtotal(tok, co) for token, company in ADAMTOTAL_BOARDS]
+    if "BambooHR" in sources:
+        fetch_tasks += [lambda b=board: _fetch_bamboohr(b) for board in BAMBOOHR_BOARDS]
     if "Drushim" in sources:
         fetch_tasks += [lambda q=query: _fetch_drushim(q, drushim_loc, drushim_exp) for query in queries]
     if "JobMaster" in sources:
@@ -1118,59 +1312,72 @@ def search_jobs(
     li_results = _filter_by_date(li_results, days=7)
     unique = other_results + li_results
 
-    return _tag_first_seen(unique)
+    # Freshness is judged by when WE first saw the listing, not by the source's
+    # claimed post date: anything older than FIRST_SEEN_MAX_AGE_DAYS is dropped
+    # permanently, even if still live on the board.
+    final = _filter_by_first_seen(_tag_first_seen(unique))
+    _enrich_descriptions(final)
+    return final
 
 
 # ── Match scoring ─────────────────────────────────────────────────────────────
 
-# Plain substring matching made short skills match everything ("R" is inside
-# almost any description, "Excel" inside "excellent") and parenthesized skills
-# like "SQL (Advanced)" match nothing. Normalize to the core term and require
-# word boundaries instead.
-_skill_pat_cache: dict[str, "re.Pattern | None"] = {}
-
-
-def _skill_pattern(skill: str):
-    if skill not in _skill_pat_cache:
-        core = re.sub(r"\s*\(.*?\)\s*", " ", skill).strip().lower()
-        _skill_pat_cache[skill] = (
-            re.compile(r"(?<!\w)" + re.escape(core) + r"(?!\w)", re.IGNORECASE)
-            if core else None
-        )
-    return _skill_pat_cache[skill]
-
-
-def _skill_in(skill: str, text: str) -> bool:
-    pat = _skill_pattern(skill)
-    return bool(pat and pat.search(text))
-
-
 def score_job(job: dict, profile: dict) -> float:
-    text = job.get("title", "") + " " + job.get("description", "")
-    skills = profile.get("skills", [])
-    roles = profile.get("target_roles", [])
-
-    if not skills and not roles:
+    if not profile.get("skills") and not profile.get("target_roles"):
         return 0.5
-
-    skill_hits = sum(1 for s in skills if _skill_in(s, text))
-    role_hits = sum(1 for r in roles if _skill_in(r, text))
-
-    skill_score = min(skill_hits / max(len(skills), 1), 1.0)
-    role_score = min(role_hits * 2 / max(len(roles), 1), 1.0)
-
-    return round(0.6 * skill_score + 0.4 * role_score, 2)
+    return matching.score(job, profile)["score"]
 
 
-def explain_match(job: dict, profile: dict) -> tuple[list[str], list[str]]:
-    text = job.get("title", "") + " " + job.get("description", "")
-    skills = profile.get("skills", [])
-    strengths = [s for s in skills if _skill_in(s, text)]
-    gaps = [s for s in skills if not _skill_in(s, text)]
-    return strengths[:8], gaps[:5]
+# LinkedIn search cards carry no description, so the scorer was blind to
+# seniority, tools and degree requirements for every LinkedIn job. The public
+# guest posting endpoint returns the full text.
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def _linkedin_description(job_id: str) -> str:
+    try:
+        r = requests.get(
+            f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}",
+            headers=HEADERS, timeout=8,
+        )
+        if r.status_code != 200:
+            return ""
+        from bs4 import BeautifulSoup
+        el = BeautifulSoup(r.text, "html.parser").select_one(".show-more-less-html__markup")
+        return el.get_text(" ", strip=True)[:6000] if el else ""
+    except Exception:
+        return ""
+
+
+def _enrich_descriptions(jobs: list[dict]) -> None:
+    todo = []
+    for j in jobs:
+        if j.get("source") == "LinkedIn" and not j.get("description"):
+            m = re.search(r"(\d{6,})$", (j.get("url") or "").split("?")[0])
+            if m:
+                todo.append((j, m.group(1)))
+    if not todo:
+        return
+    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
+        for (job, _), desc in zip(todo, ex.map(lambda t: _linkedin_description(t[1]), todo)):
+            if desc:
+                job["description"] = desc
 
 
 # ── Helper ────────────────────────────────────────────────────────────────────
+
+def _clean_location(raw: str) -> str:
+    """Collapse a scraped location field to one clean line.
+
+    Some boards (e.g. JobMaster) return multi-branch locations as
+    "City1 \r\n\r\n , \r\n\r\n City2" — the embedded blank lines break
+    Streamlit's markdown parser mid-tag when the field is dropped straight
+    into a raw HTML card, leaking the rest of the card's markup as visible
+    text. Collapse all whitespace to single spaces and tidy comma spacing.
+    """
+    clean = re.sub(r'\s+', ' ', raw or '').strip()
+    clean = re.sub(r'\s*,\s*', ', ', clean)
+    clean = re.sub(r'(, )+', ', ', clean).strip(', ')
+    return clean
+
 
 def _strip_html(html: str) -> str:
     # Some ATS boards (e.g. Greenhouse) return content that's already HTML-entity
@@ -1185,6 +1392,38 @@ def _strip_html(html: str) -> str:
 
 # ── UI ─────────────────────────────────────────────────────────────────────────
 
+_CONFIDENCE_LABEL = {
+    "high": ("גבוהה", "High"),
+    "medium": ("בינונית — תיאור משרה קצר", "Medium — short description"),
+    "low": ("נמוכה — אין תיאור משרה", "Low — no job description"),
+}
+
+
+def _render_match_breakdown(job: dict, profile: dict, lang: str) -> None:
+    he = lang == "he"
+    L = (lambda h, e: h if he else e)
+    info = matching.score(job, profile)
+    chip = lambda s, cls: f'<span class="skill-tag {cls}">{_html.escape(s)}</span>'
+    with st.expander("🎯 " + L("למה הציון הזה", "Why this score")):
+        role_v, role_why = info["role"]
+        sen_v, sen_why = info["seniority"]
+        sk_v, matched, missing = info["skills"]
+        st.markdown(
+            f"**{L('תפקיד', 'Role')}** {int(role_v * 100)}% — {role_why}  \n"
+            f"**{L('ותק', 'Seniority')}** {int(sen_v * 100)}% — {sen_why}"
+        )
+        if sk_v is None:
+            st.markdown(f"**{L('כלים', 'Tools')}** — " + L("המשרה לא מציינת כלים ספציפיים", "the posting names no specific tools"))
+        else:
+            tags = " ".join([chip(s, "tag-green") for s in matched] + [chip(s, "tag-red") for s in missing])
+            st.markdown(f"**{L('כלים', 'Tools')}** {int(sk_v * 100)}% &nbsp; {tags}", unsafe_allow_html=True)
+        for f in info["flags"]:
+            st.markdown("⚠️ " + f)
+        for p in info["positives"]:
+            st.markdown("✅ " + p)
+        st.caption(L("ביטחון בציון: ", "Score confidence: ") + _CONFIDENCE_LABEL[info["confidence"]][0 if he else 1])
+
+
 def render_job_card(job: dict, lang: str, key_prefix: str = "") -> None:
     """Reusable job card with CV / Save / Apply buttons. Importable by other modules."""
     match_pct = int(job.get("match", 0) * 100)
@@ -1197,8 +1436,8 @@ def render_job_card(job: dict, lang: str, key_prefix: str = "") -> None:
 
     # Escape all dynamic values to prevent broken HTML rendering
     title    = _html.escape(job.get("title", ""))
-    company  = _html.escape(job.get("company", ""))
-    location = _html.escape(job.get("location", ""))
+    company  = _html.escape(job.get("company") or ("חברה חסויה" if lang == "he" else "Confidential company"))
+    location = _html.escape(_clean_location(job.get("location", "")))
     date     = _html.escape(job.get("date", ""))
     source   = _html.escape(job.get("source", ""))
     desc     = _html.escape(desc_raw[:220])
@@ -1259,22 +1498,8 @@ def render_job_card(job: dict, lang: str, key_prefix: str = "") -> None:
         )
 
         profile = st.session_state.get("profile", {})
-        if profile.get("skills"):
-            strengths, gaps = explain_match(job, profile)
-            if strengths or gaps:
-                with st.expander("🎯 " + ("התאמת כישורים" if lang == "he" else "Skill Match")):
-                    if strengths:
-                        st.markdown(
-                            ("יש לך: " if lang == "he" else "You have: ")
-                            + " ".join(f'<span class="skill-tag tag-green">{_html.escape(s)}</span>' for s in strengths),
-                            unsafe_allow_html=True,
-                        )
-                    if gaps:
-                        st.markdown(
-                            ("חסר לך: " if lang == "he" else "Missing: ")
-                            + " ".join(f'<span class="skill-tag tag-red">{_html.escape(g)}</span>' for g in gaps),
-                            unsafe_allow_html=True,
-                        )
+        if profile.get("skills") or profile.get("target_roles"):
+            _render_match_breakdown(job, profile, lang)
 
         uid = job.get("id", _stable_hash(job.get("url", "") + job.get("title", "")))
 
@@ -1316,6 +1541,119 @@ def render(lang: str):
         render_companies(lang)
 
 
+# ── Post-search result filters ────────────────────────────────────────────────
+
+_SITE_TYPES = {
+    "company": ("אתר קריירה של החברה", "Company career site",
+                {"Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday",
+                 "Workable", "BambooHR", "Adam Total", "Career Page"}),
+    "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster"}),
+    "network": ("רשת מקצועית", "Professional network", {"LinkedIn"}),
+}
+
+_FS_OPTIONS = [(None, "הכל", "Any"), (0, "היום", "Today"),
+               (2, "עד 3 ימים", "Last 3 days"), (6, "עד 7 ימים", "Last 7 days")]
+_POSTED_OPTIONS = [(None, "הכל", "Any"), (1, "24 שעות", "24 hours"), (3, "3 ימים", "3 days"),
+                   (7, "שבוע", "1 week"), (30, "חודש", "1 month")]
+_SORT_OPTIONS = [("fresh", "נראתה לראשונה (חדש ראשון)", "First seen (newest)"),
+                 ("posted", "תאריך המשרה (חדש ראשון)", "Posted date (newest)"),
+                 ("match", "אחוז התאמה", "Match %"),
+                 ("company", "שם חברה (א-ת)", "Company (A-Z)")]
+
+
+def _days_since(date_str: str):
+    d = _iso_or_empty(_parse_date_str(date_str or ""))
+    if not d:
+        return None
+    return (datetime.now() - datetime.strptime(d, "%Y-%m-%d")).days
+
+
+def _job_categories(job: dict) -> list[str]:
+    if "_cats" not in job:
+        job["_cats"] = [c for c in ROLE_CATEGORIES if _matches_categories(job, [c])]
+    return job["_cats"]
+
+
+def _reset_result_filters():
+    for k in [k for k in st.session_state if k.startswith("rf_")]:
+        del st.session_state[k]
+
+
+def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
+    he = lang == "he"
+    L = (lambda h, e: h if he else e)
+
+    present_sources = sorted({j["source"] for j in jobs})
+    present_cats = [c for c in ROLE_CATEGORIES if any(c in _job_categories(j) for j in jobs)]
+    site_opts = {k: (v[0] if he else v[1]) for k, v in _SITE_TYPES.items()
+                 if any(j["source"] in v[2] for j in jobs)}
+
+    with st.expander(L("🎛️ סינון ומיון תוצאות", "🎛️ Filter & sort results"), expanded=True):
+        r1 = st.columns(4)
+        fs_i = r1[0].selectbox(L("נראתה לראשונה", "First seen"), range(len(_FS_OPTIONS)),
+                               format_func=lambda i: _FS_OPTIONS[i][1 if he else 2], key="rf_fs")
+        po_i = r1[1].selectbox(L("תאריך המשרה באתר", "Posted date"), range(len(_POSTED_OPTIONS)),
+                               format_func=lambda i: _POSTED_OPTIONS[i][1 if he else 2], key="rf_posted")
+        sort_i = r1[2].selectbox(L("מיון", "Sort by"), range(len(_SORT_OPTIONS)),
+                                 format_func=lambda i: _SORT_OPTIONS[i][1 if he else 2], key="rf_sort")
+        text = r1[3].text_input(L("חיפוש חופשי", "Text search"), key="rf_text",
+                                placeholder=L("תפקיד / חברה / עיר", "title / company / city"))
+
+        r2 = st.columns(3)
+        cats = r2[0].multiselect(L("סוג משרה (תחום)", "Job type (category)"), present_cats, key="rf_cats")
+        sites = r2[1].multiselect(L("סוג אתר", "Site type"), list(site_opts),
+                                  format_func=lambda k: site_opts[k], key="rf_sites")
+        srcs = r2[2].multiselect(L("מקור", "Source"), present_sources, key="rf_srcs")
+
+        r3 = st.columns([2, 2, 1])
+        keep_undated = r3[0].checkbox(L("כלול משרות בלי תאריך באתר", "Include jobs with no posted date"),
+                                      value=True, key="rf_undated")
+        hide_anon = r3[1].checkbox(L("הסתר משרות חסויות (בלי שם חברה)", "Hide confidential (no company name)"),
+                                   value=False, key="rf_anon")
+        r3[2].button(L("איפוס", "Reset"), on_click=_reset_result_filters, key="rf_reset_btn")
+
+    fs_max, po_max = _FS_OPTIONS[fs_i][0], _POSTED_OPTIONS[po_i][0]
+    allowed_by_site = set().union(*(_SITE_TYPES[k][2] for k in sites)) if sites else None
+    needle = text.strip().lower()
+
+    out = []
+    for j in jobs:
+        if fs_max is not None:
+            age = _days_since(j.get("first_seen"))
+            if age is None or age > fs_max:
+                continue
+        if po_max is not None:
+            age = _days_since(j.get("date"))
+            if age is None:
+                if not keep_undated:
+                    continue
+            elif age > po_max:
+                continue
+        if cats and not any(c in _job_categories(j) for c in cats):
+            continue
+        if allowed_by_site is not None and j["source"] not in allowed_by_site:
+            continue
+        if srcs and j["source"] not in srcs:
+            continue
+        if hide_anon and not (j.get("company") or "").strip():
+            continue
+        if needle and needle not in " ".join(
+                (j.get("title", ""), j.get("company", ""), j.get("location", ""))).lower():
+            continue
+        out.append(j)
+
+    key = _SORT_OPTIONS[sort_i][0]
+    if key == "posted":
+        out.sort(key=lambda j: (_iso_or_empty(j.get("date")), _iso_or_empty(j.get("first_seen"))), reverse=True)
+    elif key == "match":
+        out.sort(key=lambda j: j.get("match", 0), reverse=True)
+    elif key == "company":
+        out.sort(key=lambda j: (j.get("company") or "~").lower())
+    else:
+        out.sort(key=_freshness_key, reverse=True)
+    return out
+
+
 def _render_jobs(lang: str):
     profile = st.session_state.profile
 
@@ -1355,8 +1693,8 @@ def _render_jobs(lang: str):
     with col_src:
         sources = st.multiselect(
             "מקורות" if lang == "he" else "Sources",
-            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable", "Adam Total", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
-            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable", "Adam Total", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
             label_visibility="collapsed",
         )
 
@@ -1384,8 +1722,10 @@ def _render_jobs(lang: str):
             jobs = search_jobs(queries, sources, location, exp_level, selected_categories)
             for job in jobs:
                 job["match"] = score_job(job, profile)
-            # Posted date first, first-seen breaks ties within the same date.
-            jobs.sort(key=lambda j: (j.get("date") or "", j.get("first_seen") or ""), reverse=True)
+            # Ordered across all sources by when we first saw the listing —
+            # most recently discovered first — with the source's posted date
+            # only breaking ties inside the same first-seen day.
+            jobs.sort(key=_freshness_key, reverse=True)
             st.session_state.job_results = jobs
             st.session_state.job_query = ", ".join(queries[:3])
             st.session_state.selected_categories = selected_categories
@@ -1396,7 +1736,7 @@ def _render_jobs(lang: str):
         st.info("לא נמצאו משרות — לחץ חפש." if lang == "he" else "No results yet — click Search.")
         return
 
-    filtered = jobs
+    filtered = _result_filters(jobs, lang)
 
     # Source breakdown chips
     src_counts: dict[str, int] = {}
@@ -1404,9 +1744,13 @@ def _render_jobs(lang: str):
         src_counts[j["source"]] = src_counts.get(j["source"], 0) + 1
 
     count_label = (
-        f"נמצאו **{len(filtered)}** משרות" if lang == "he"
-        else f"Found **{len(filtered)}** jobs"
+        f"מוצגות <b>{len(filtered)}</b> משרות מתוך {len(jobs)}" if lang == "he"
+        else f"Showing <b>{len(filtered)}</b> of {len(jobs)} jobs"
     )
+    if not filtered:
+        st.info("אין משרות שעונות על הסינון — נסה לאפס." if lang == "he"
+                else "No jobs match the filters — try resetting.")
+        return
     chips = "  ".join(
         f'<span style="color:{SOURCE_COLORS.get(s,"#6b7280")};font-size:0.78rem">● {s} ({n})</span>'
         for s, n in src_counts.items()

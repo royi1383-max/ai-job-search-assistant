@@ -1,0 +1,239 @@
+"""Job-to-candidate fit scoring.
+
+score(job, profile) -> dict with a 0..1 `score`, per-dimension values, human
+readable reasons and red flags. Replaces the old "share of profile skills that
+appear in the text" ratio, which scored 0% for any job without a description
+and ignored seniority, role family and hard requirements.
+
+Dimensions:
+  role       title vs the candidate's target role families
+  seniority  years required (description) or title level vs candidate experience
+  skills     tools the posting names vs tools the candidate has (with family credit)
+  flags      hard requirements the candidate can't meet (degree, licence, language)
+"""
+import re
+
+# ── Role families ─────────────────────────────────────────────────────────────
+
+_CORE = [
+    r"business (data )?analyst", r"data analyst", r"product analyst", r"bi analyst",
+    r"business intelligence (analyst|developer)", r"analytics? (analyst|specialist|lead)",
+    r"insights? analyst", r"growth analyst", r"marketing analyst", r"reporting analyst",
+    r"אנליסט(ית)? (נתונים|עסקי|מוצר|bi|שיווק|דאטה)", r"דאטה אנליסט", r"אנליסט(ית)? bi",
+]
+_ADJACENT = [
+    r"business operations", r"bizops", r"operations analyst", r"strategy (&|and) operations",
+    r"strategic (finance|analyst)", r"product operations", r"pricing analyst", r"analytics engineer",
+    r"data scientist", r"bi developer", r"data engineer", r"product manager", r"program manager",
+    r"מפתח(ת)? bi", r"commercial analyst", r"revenue operations", r"sales operations", r"supply chain analyst",
+    r"process (analyst|improvement)", r"industrial engineer", r"מהנדס(ת)? תעשייה", r"ניתוח (נתונים|עסקי)",
+    r"אנליסט(ית)? (תפעול|תמחור|אסטרטגי)", r"אנליסט", r"מנהל(ת)? מוצר", r"בקרת? תפעול",
+]
+_FINANCE = [
+    r"financial analyst", r"fp&a", r"equity (research|analyst)", r"credit (analyst|risk)", r"investment (analyst|associate)",
+    r"risk analyst", r"treasury", r"actuar", r"portfolio (analyst|manager)", r"audit", r"accountant",
+    r"אנליסט(ית)? (פיננסי|השקעות|אשראי|סיכונים|מאקרו|מחקר|כלכלי|תיק)", r"אקטואר", r"פיננסי", r"השקעות", r"רו\"ח",
+    r"מימון", r"בנקאי",
+]
+_NOT_ANALYTICS = [
+    r"software engineer", r"developer", r"devops", r"qa\b", r"sales (rep|executive|manager)", r"account (executive|manager)",
+    r"recruiter", r"designer", r"customer (success|support)", r"hr\b", r"legal", r"counsel", r"security (engineer|analyst)",
+    r"threat", r"soc analyst", r"marketing manager", r"office manager", r"מפתח", r"מהנדס תוכנה", r"נציג", r"מגייס",
+]
+
+
+def _any(patterns: list[str], text: str) -> bool:
+    return any(re.search(p, text, re.I) for p in patterns)
+
+
+def role_fit(title: str) -> tuple[float, str, bool]:
+    """-> (0..1, reason, finance_family)"""
+    t = title.lower()
+    if _any(_FINANCE, t):
+        return 0.25, "role is in finance/investments, which usually asks for a finance degree", True
+    if _any(_CORE, t):
+        return 1.0, "core analyst role (business / data / product / BI)", False
+    if _any(_ADJACENT, t):
+        return 0.6, "adjacent to your target roles", False
+    if _any(_NOT_ANALYTICS, t):
+        return 0.1, "role is outside the analyst family", False
+    return 0.2, "title doesn't clearly match your target roles", False
+
+
+# ── Seniority ─────────────────────────────────────────────────────────────────
+
+_YEARS = re.compile(
+    r"(\d{1,2})\s*(?:[-–]|to|עד)?\s*(\d{1,2})?\s*\+?\s*(?:years?|yrs?|שנות|שנים|שנה)\b[^.\n]{0,40}?(?:experience|ניסיון)"
+    r"|(?:experience|ניסיון)[^.\n]{0,30}?(\d{1,2})\s*(?:[-–]|to|עד)?\s*(\d{1,2})?\s*\+?\s*(?:years?|yrs?|שנות|שנים|שנה)",
+    re.I,
+)
+
+
+def years_required(text: str):
+    """Lowest 'N years of experience' figure in the text, or None."""
+    vals = []
+    for m in _YEARS.finditer(text or ""):
+        nums = [int(x) for x in m.groups() if x]
+        if nums and nums[0] <= 20:
+            vals.append(nums[0])
+    return min(vals) if vals else None
+
+
+_LEVELS = [
+    (r"\b(vp|vice president|head of|director|chief|principal|staff)\b|סמנכ|מנהל(ת)? (אגף|מחלקה)|ראש (צוות|תחום)", 0.1, "director/head-level title"),
+    (r"\b(lead|team lead)\b|\bleader\b|ראש צוות", 0.2, "lead-level title"),
+    (r"\b(senior|sr\.?|iii)\b|בכיר", 0.55, "senior title"),
+    (r"\b(intern|internship|student|working student)\b|סטודנט|התמחות", 0.35, "student/intern role (below your level)"),
+    (r"\b(junior|jr\.?|entry|graduate|associate)\b|ג'ונ|בוגר", 0.8, "junior-level title"),
+]
+
+
+def seniority_fit(title: str, desc: str, candidate_years: float) -> tuple[float, str]:
+    t = title.lower()
+    for pat, val, label in _LEVELS:
+        if re.search(pat, t, re.I):
+            title_val, title_reason = val, label
+            break
+    else:
+        title_val, title_reason = 0.95, "no seniority marker in title"
+    yrs = years_required(desc)
+    if yrs is None:
+        return title_val, title_reason
+    gap = yrs - candidate_years
+    if gap <= 0:
+        yrs_val = 1.0 if yrs >= 1 else 0.8
+    elif gap <= 1:
+        yrs_val = 0.7
+    elif gap <= 2:
+        yrs_val = 0.45
+    else:
+        yrs_val = 0.2
+    return min(yrs_val, title_val if title_val < 0.3 else 1.0), f"asks for {yrs}+ years (you have ~{candidate_years:g})"
+
+
+# ── Skills ────────────────────────────────────────────────────────────────────
+
+_TOOLS = {
+    "sql": r"\bsql\b", "python": r"\bpython\b", "r": r"(?<![\w.])r(?: language|\b programming)",
+    "excel": r"\bexcel\b", "tableau": r"\btableau\b", "power bi": r"\bpower ?bi\b", "looker": r"\blooker\b",
+    "qlik": r"\bqlik", "metabase": r"\bmetabase\b", "bigquery": r"\bbig ?query\b", "snowflake": r"\bsnowflake\b",
+    "redshift": r"\bredshift\b", "databricks": r"\bdatabricks\b", "dbt": r"\bdbt\b", "amplitude": r"\bamplitude\b",
+    "mixpanel": r"\bmixpanel\b", "google analytics": r"\bgoogle analytics\b|\bga4\b", "a/b testing": r"a/?b test|experiment",
+    "statistics": r"\bstatistic|סטטיסטיק", "etl": r"\betl\b", "airflow": r"\bairflow\b", "spark": r"\bspark\b",
+    "salesforce": r"\bsalesforce\b", "sap": r"\bsap\b",
+}
+_FAMILIES = [
+    ({"tableau", "power bi", "looker", "qlik", "metabase"}, 0.7),
+    ({"bigquery", "snowflake", "redshift", "databricks", "sql"}, 0.8),
+    ({"amplitude", "mixpanel", "google analytics"}, 0.5),
+]
+_PROFILE_ALIASES = {
+    "sql": "sql", "python": "python", "bigquery": "bigquery", "looker": "looker", "power bi": "power bi",
+    "excel": "excel", "a/b testing": "a/b testing", "hypothesis testing": "statistics", "statistics": "statistics",
+    "product analytics": "amplitude",
+}
+
+
+def candidate_tools(profile: dict) -> set[str]:
+    have = set()
+    for s in profile.get("skills", []):
+        core = re.sub(r"\s*\(.*?\)\s*", " ", s).strip().lower()
+        for key, tool in _PROFILE_ALIASES.items():
+            if key in core:
+                have.add(tool)
+    return have
+
+
+def skills_fit(text: str, profile: dict) -> tuple[float | None, list[str], list[str]]:
+    """-> (0..1 or None when the posting names no tools, matched, missing)"""
+    wanted = [k for k, pat in _TOOLS.items() if re.search(pat, text, re.I)]
+    if not wanted:
+        return None, [], []
+    have = candidate_tools(profile)
+    credit, matched, missing = 0.0, [], []
+    for tool in wanted:
+        if tool in have:
+            credit += 1.0
+            matched.append(tool)
+            continue
+        best = 0.0
+        for fam, val in _FAMILIES:
+            if tool in fam and (have & fam or (fam == {"amplitude", "mixpanel", "google analytics"} and "amplitude" in have)):
+                best = max(best, val)
+        credit += best
+        (matched if best >= 0.7 else missing).append(tool)
+    return credit / len(wanted), matched, missing
+
+
+# ── Hard requirements ─────────────────────────────────────────────────────────
+
+_FIN_DEGREE = re.compile(
+    r"(degree|b\.?a\.?|b\.?sc\.?|bachelor)[^.\n]{0,40}(finance|economics|accounting)|"
+    r"תואר[^.\n]{0,30}(כלכלה|מימון|חשבונאות|ראיית חשבון|מנהל עסקים)", re.I)
+_ALT_DEGREE = re.compile(
+    r"engineering|computer science|statistics|mathematics|information systems|industrial|data science|הנדסה|מדעי המחשב|סטטיסטיקה|מתמטיקה|מערכות מידע|הנדסת תעשייה",
+    re.I)
+_LICENCE = re.compile(r"\bcpa\b|\bcfa\b|\bactuar|רו\"ח|רואה חשבון|רישיון יועץ|רישיון מנהל תיקים|אקטואר", re.I)
+_LANG = re.compile(r"(fluent|native|proficien)[^.\n]{0,25}(arabic|french|german|russian|spanish|japanese|mandarin)|"
+                   r"(arabic|french|german|russian|spanish|japanese|mandarin)[^.\n]{0,25}(fluent|native|required)|ערבית ברמת שפת אם", re.I)
+_CLEARANCE = re.compile(r"security clearance|סיווג בטחוני|סיווג ביטחוני", re.I)
+
+
+def red_flags(text: str, profile: dict, finance_role: bool) -> tuple[float, list[str], list[str]]:
+    """-> (multiplier, flags, positives)"""
+    mult, flags, pos = 1.0, [], []
+    edu = (profile.get("education") or "").lower()
+    if _FIN_DEGREE.search(text) and not _ALT_DEGREE.search(text) and "financ" not in edu and "econom" not in edu:
+        mult *= 0.7
+        flags.append("asks for a finance/economics degree")
+    elif re.search(r"industrial engineering|הנדסת תעשייה", text, re.I) and "industrial" in edu:
+        pos.append("mentions industrial engineering (your degree)")
+    if _LICENCE.search(text):
+        mult *= 0.6
+        flags.append("requires a professional licence (CPA/CFA/actuary)")
+    if _LANG.search(text):
+        mult *= 0.85
+        flags.append("requires another language")
+    if _CLEARANCE.search(text):
+        flags.append("mentions security clearance")
+    return mult, flags, pos
+
+
+# ── Combined ──────────────────────────────────────────────────────────────────
+
+W_ROLE, W_SENIORITY, W_SKILLS = 0.40, 0.30, 0.30
+_UNKNOWN_SKILLS = 0.5
+
+
+def _candidate_years(profile: dict) -> float:
+    m = re.search(r"(\d+)\+?\s*years", profile.get("summary", "") or "", re.I)
+    return float(m.group(1)) if m else 3.0
+
+
+def score(job: dict, profile: dict) -> dict:
+    title = job.get("title", "") or ""
+    desc = job.get("description", "") or ""
+    text = f"{title}\n{desc}"
+
+    r_val, r_reason, finance = role_fit(title)
+    s_val, s_reason = seniority_fit(title, desc, _candidate_years(profile))
+    k_val, matched, missing = skills_fit(text, profile)
+    mult, flags, positives = red_flags(text, profile, finance)
+
+    base = W_ROLE * r_val + W_SENIORITY * s_val + W_SKILLS * (k_val if k_val is not None else _UNKNOWN_SKILLS)
+    total = base * mult
+    if r_val <= 0.25:
+        total = min(total, 0.35)
+    if s_val <= 0.2:
+        total = min(total, 0.4)
+
+    confidence = "high" if len(desc) > 300 else ("medium" if desc else "low")
+    return {
+        "score": round(max(0.0, min(total, 1.0)), 2),
+        "role": (round(r_val, 2), r_reason),
+        "seniority": (round(s_val, 2), s_reason),
+        "skills": (None if k_val is None else round(k_val, 2), matched, missing),
+        "flags": flags,
+        "positives": positives,
+        "confidence": confidence,
+    }

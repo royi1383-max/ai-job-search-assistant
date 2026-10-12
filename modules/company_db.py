@@ -227,7 +227,7 @@ def check_company_jobs(company: dict, kws: list[str]) -> list[dict]:
     Priority: Greenhouse → Lever → schema.org (bonus) → AllJobs fallback.
     Always falls back to AllJobs if the primary source returns nothing.
     """
-    from modules.job_search import _fetch_greenhouse, _fetch_lever, _fetch_comeet, _fetch_ashby
+    from modules.job_search import _fetch_greenhouse, _fetch_lever, _fetch_comeet, _fetch_ashby, _fetch_bamboohr
 
     raw: list[dict] = []
 
@@ -243,6 +243,9 @@ def check_company_jobs(company: dict, kws: list[str]) -> list[dict]:
 
     elif company.get("ashby"):
         raw = _fetch_ashby(company["ashby"])
+
+    elif company.get("bamboohr"):
+        raw = _fetch_bamboohr(company["bamboohr"])
 
     else:
         # Try schema.org on a known career URL if explicitly set
@@ -326,6 +329,12 @@ def build_discovered_companies(selected_categories: list[str]) -> list[dict]:
 
 # ── Company-by-company full scan ──────────────────────────────────────────────
 
+def _neg_date(d: str | None) -> str:
+    """Sort key that orders ISO dates newest-first inside an ascending sort."""
+    # Complement each digit so a later date yields a smaller key.
+    return "".join(str(9 - int(c)) if c.isdigit() else c for c in (d or "0000-00-00"))
+
+
 def scan_all_companies(selected_categories: list[str], sectors_filter: list[str]) -> list[dict]:
     """
     Iterates every company in ISRAELI_COMPANIES, fetches their jobs,
@@ -372,9 +381,13 @@ def scan_all_companies(selected_categories: list[str], sectors_filter: list[str]
             unique.append(j)
 
     # Keep only center-area jobs (Gush Dan + Herzliya)
-    from modules.job_search import _filter_by_location
+    from modules.job_search import (
+        _filter_by_location, _tag_first_seen, _filter_by_first_seen,
+    )
     unique = _filter_by_location(unique, "center")
-    return unique
+    # Same freshness rule as the job search page: stamp when we first saw each
+    # listing, then drop anything past FIRST_SEEN_MAX_AGE_DAYS for good.
+    return _filter_by_first_seen(_tag_first_seen(unique))
 
 
 # ── Session state helpers ─────────────────────────────────────────────────────
@@ -448,7 +461,11 @@ def render(lang: str):
             # Score jobs
             for j in results:
                 j["match"] = score_job(j, profile)
-            results.sort(key=lambda j: (j.get("company", ""), -j.get("match", 0)))
+            # Companies view stays grouped by company, but inside each company
+            # the most recently seen listings come first (match score breaks ties).
+            results.sort(key=lambda j: (j.get("company", ""),
+                                        _neg_date(j.get("first_seen")),
+                                        -j.get("match", 0)))
             st.session_state.company_scan_results = results
 
     # ── Scan results ──────────────────────────────────────────────────────────
