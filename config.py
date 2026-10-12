@@ -503,6 +503,7 @@ ISRAELI_COMPANIES = {
         {"name": 'WeSure Global', "he": 'ווישור', "url": 'https://www.we-sure.co.il', "location": 'Petah Tikva'},
     ],
     '💳 FinTech': [
+        {"name": 'Lendbuzz', "url": 'https://www.lendbuzz.com', "location": 'Tel Aviv', "lever": 'lendbuzz'},
         {"name": 'Max', "he": 'מקס', "url": 'https://www.max.co.il', "location": 'Bnei Brak (BBC)'},
         {"name": 'eToro', "url": 'https://www.etoro.com', "location": 'Bnei Brak (BBC)', "comeet": ('widget', '41.009', '14952452466D3DB7B61495240B91')},
         {"name": 'Payoneer', "url": 'https://www.payoneer.com', "location": 'Herzliya', "greenhouse": 'payoneer'},
@@ -530,6 +531,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Ballerine', "url": 'https://www.ballerine.com', "location": 'Tel Aviv'},
     ],
     '💼 Consulting': [
+        {"name": 'Accenture Israel', "url": 'https://www.accenture.com/il-en', "location": 'Tel Aviv', "workday": ('accenture', '103', 'AccentureCareers')},
         {"name": 'McKinsey & Company Israel', "url": 'https://www.mckinsey.com', "location": 'Tel Aviv'},
         {"name": 'Boston Consulting Group Israel', "he": 'BCG', "url": 'https://www.bcg.com', "location": 'Tel Aviv'},
         {"name": 'Bain & Company Israel', "url": 'https://www.bain.com', "location": 'Tel Aviv'},
