@@ -939,6 +939,93 @@ def _merge_config_boards() -> None:
 _merge_config_boards()
 
 
+# ── Self-growing board list ───────────────────────────────────────────────────
+# Every search sees employers that are not in the company DB (LinkedIn / Israeli
+# boards list them). After the search, those names are probed against the public
+# hiring-system APIs in the background; a board is kept only if it really has
+# Israel-based jobs. Kept boards persist in data/discovered_boards.json and are
+# merged into the lists above on import and immediately in memory.
+_DISCOVERED_PATH = os.path.join(DATA_DIR, "discovered_boards.json")
+_BOARD_LISTS = {"greenhouse": GREENHOUSE_BOARDS, "lever": LEVER_BOARDS,
+                "ashby": ASHBY_BOARDS, "smartrecruiters": SMARTRECRUITERS_BOARDS}
+_RECHECK_DAYS = 30
+_AGENCY_WORDS = re.compile(r"talent|recruit|staffing|hunt|placement|headhunt|\bhr\b|manpower|agency|consult(ing)? group", re.I)
+_learn_lock = __import__("threading").Lock()
+
+
+def _load_discovered() -> dict:
+    try:
+        with open(_DISCOVERED_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"boards": [], "checked": {}}
+
+
+def _merge_discovered_boards() -> None:
+    for b in _load_discovered().get("boards", []):
+        lst = _BOARD_LISTS.get(b["ats"])
+        if lst is not None and b["id"] not in lst:
+            lst.append(b["id"])
+
+
+_merge_discovered_boards()
+
+
+def _learn_companies(jobs: list[dict]) -> None:
+    """Probe unknown employers from this search; runs in a background thread."""
+    try:
+        from config import ISRAELI_COMPANIES
+        from tools.discover_ats import probe_api, slugs
+    except Exception:
+        return
+    if not _learn_lock.acquire(blocking=False):
+        return
+    try:
+        known = {_company_key(c["name"]) for cos in ISRAELI_COMPANIES.values() for c in cos}
+        data = _load_discovered()
+        known |= {_company_key(b["company"]) for b in data["boards"]}
+        today = datetime.now()
+        recent = {k for k, d in data["checked"].items()
+                  if (today - datetime.strptime(d, "%Y-%m-%d")).days < _RECHECK_DAYS}
+        todo: dict[str, str] = {}
+        for j in jobs:
+            if j.get("source") not in ("LinkedIn", "AllJobs", "Drushim", "JobMaster"):
+                continue  # ATS-board jobs already come from a known board
+            name = (j.get("company") or "").strip()
+            key = _company_key(name)
+            if (key and key not in known and key not in recent and re.search(r"[A-Za-z]", name)
+                    and not re.search(r"[֐-׿]", name) and not _AGENCY_WORDS.search(name)):
+                todo.setdefault(key, name)
+        if not todo:
+            return
+
+        def check(item):
+            key, name = item
+            for s in slugs(name, ""):
+                for ats in _BOARD_LISTS:
+                    hit = probe_api(ats, s)
+                    if hit and hit[0] > 0 and hit[1] > 0:
+                        return key, {"company": name, "ats": ats, "id": s, "jobs": hit[0], "israel_jobs": hit[1]}
+            return key, None
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            for key, found in ex.map(check, list(todo.items())[:40]):
+                data["checked"][key] = today.strftime("%Y-%m-%d")
+                if found:
+                    lst = _BOARD_LISTS[found["ats"]]
+                    if found["id"] in lst:
+                        continue  # already scanned under another name
+                    data["boards"].append(found)
+                    lst.append(found["id"])
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(_DISCOVERED_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+    except Exception:
+        pass
+    finally:
+        _learn_lock.release()
+
+
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
 def _fetch_bamboohr(slug: str) -> list[dict]:
     """Fetch ALL jobs from one BambooHR hosted careers board (cached by slug only).
@@ -1390,6 +1477,8 @@ def search_jobs(
     # permanently, even if still live on the board.
     final = _filter_by_first_seen(_tag_first_seen(unique))
     _enrich_descriptions(final)
+    # unknown employers seen in this search -> background probe for their boards
+    __import__("threading").Thread(target=_learn_companies, args=(list(results),), daemon=True).start()
     return final
 
 
