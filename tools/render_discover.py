@@ -121,6 +121,9 @@ async def main():
             if not only and any(co.get(k) for k in TAG_KEYS):
                 continue
             todo.append({**co, "_sector": sector})
+    if "--extra" in sys.argv:
+        for co in json.load(open(sys.argv[sys.argv.index("--extra") + 1], encoding="utf-8")):
+            todo.append({**co, "_sector": co.get("_sector", "extra")})
     print(f"rendering {len(todo)} companies...", flush=True)
     sem = asyncio.Semaphore(CONCURRENCY)
     results = []
