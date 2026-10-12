@@ -43,6 +43,7 @@ SOURCE_COLORS = {
     "Comeet":     "#f97316",
     "Ashby":      "#7c3aed",
     "Workday":    "#0073e6",
+    "Amazon":     "#ff9900",
     "Workable":   "#0056f2",
     "Adam Total": "#0891b2",
     "BambooHR":   "#84bd00",
@@ -174,7 +175,7 @@ def _save_first_seen(data: dict) -> None:
 
 
 _SOURCE_PRIORITY = {name: i for i, name in enumerate([
-    "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable",
+    "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable",
     "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn",
 ])}
 
@@ -1161,6 +1162,45 @@ def _fetch_linkedin(query: str, location: str = "Israel") -> list[dict]:
         return []
 
 
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_amazon() -> list[dict]:
+    """Every Amazon/AWS job in Israel from amazon.jobs' public search JSON."""
+    try:
+        raw = []
+        for offset in (0, 100, 200):
+            r = requests.get(
+                "https://www.amazon.jobs/en/search.json",
+                params={"normalized_country_code[]": "ISR", "result_limit": 100, "offset": offset, "sort": "recent"},
+                headers={**HEADERS, "Accept": "application/json"}, timeout=15,
+            )
+            if r.status_code != 200:
+                break
+            page = r.json().get("jobs", [])
+            raw += page
+            if len(page) < 100:
+                break
+        out = []
+        for j in raw:
+            try:
+                posted = datetime.strptime(j.get("posted_date", ""), "%B %d, %Y").strftime("%Y-%m-%d")
+            except ValueError:
+                posted = ""
+            out.append({
+                "id": f"amz_{j.get('id_icims') or j.get('id')}",
+                "title": j.get("title", ""),
+                "company": j.get("company_name") or "Amazon",
+                "location": j.get("normalized_location") or j.get("location", ""),
+                "source": "Amazon",
+                "url": "https://www.amazon.jobs" + j.get("job_path", ""),
+                "description": _strip_html(" ".join([j.get("description", ""), j.get("basic_qualifications", ""),
+                                                      j.get("preferred_qualifications", "")]))[:6000],
+                "date": posted,
+            })
+        return out
+    except Exception:
+        return []
+
+
 def _load_linkedin_company_ids() -> dict[str, str]:
     """{company name: LinkedIn numeric id}, produced by tools/discover_linkedin_ids.py."""
     try:
@@ -1288,6 +1328,8 @@ def search_jobs(
         fetch_tasks += [lambda k=kind, a=a, b=b: _fetch_comeet(k, a, b) for kind, a, b in COMEET_BOARDS]
     if "Ashby" in sources:
         fetch_tasks += [lambda b=board: _fetch_ashby(b) for board in ASHBY_BOARDS]
+    if "Amazon" in sources:
+        fetch_tasks.append(_fetch_amazon)
     if "Workday" in sources:
         fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
     if "LinkedIn" in sources:
@@ -1655,7 +1697,7 @@ def render(lang: str):
 _SITE_TYPES = {
     "company": ("אתר קריירה של החברה", "Company career site",
                 {"Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday",
-                 "Workable", "BambooHR", "Adam Total", "Career Page"}),
+                 "Workable", "BambooHR", "Adam Total", "Amazon", "Career Page"}),
     "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster"}),
     "network": ("רשת מקצועית", "Professional network", {"LinkedIn"}),
 }
@@ -1806,8 +1848,8 @@ def _render_jobs(lang: str):
     with col_src:
         sources = st.multiselect(
             "מקורות" if lang == "he" else "Sources",
-            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
-            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
+            default=["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster"],
             label_visibility="collapsed",
         )
 
