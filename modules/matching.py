@@ -30,7 +30,8 @@ _ADJACENT = [
     r"אנליסט(ית)? (תפעול|תמחור|אסטרטגי)", r"אנליסט", r"מנהל(ת)? מוצר", r"בקרת? תפעול",
 ]
 _FINANCE = [
-    r"financial analyst", r"fp&a", r"equity (research|analyst)", r"credit (analyst|risk)", r"investment (analyst|associate)",
+    r"finance (analyst|associate)", r"corporate finance", r"investment", r"equity", r"venture capital", r"research analyst",
+    r"fund (analyst|associate)", r"financial analyst", r"fp&a", r"equity (research|analyst)", r"credit (analyst|risk)", r"investment (analyst|associate)",
     r"risk analyst", r"treasury", r"actuar", r"portfolio (analyst|manager)", r"audit", r"accountant",
     r"אנליסט(ית)? (פיננסי|השקעות|אשראי|סיכונים|מאקרו|מחקר|כלכלי|תיק)", r"אקטואר", r"פיננסי", r"השקעות", r"רו\"ח",
     r"מימון", r"בנקאי",
@@ -256,6 +257,29 @@ def feedback_adjust(job: dict, model: dict | None) -> tuple[float, list[str]]:
     return mult, notes
 
 
+# ── Junior finance / investment track ────────────────────────────────────────
+# The candidate has no finance background but is open to entry-level
+# investment-analyst / associate roles, so those get their own category and are
+# kept only when the posting is genuinely junior-eligible.
+
+_SENIOR_TITLE = re.compile(
+    r"\b(senior|sr\.?|lead|principal|director|head|vp|manager|partner)\b|בכיר|בכירה|מנהל|מנהלת|ראש צוות|סמנכ", re.I)
+_JUNIOR_TITLE = re.compile(
+    r"\b(junior|jr\.?|entry|graduate|intern|student|trainee|associate)\b|ג'ונ|זוטר|בוגר|סטודנט|ללא ניסיון|אסוסייט", re.I)
+
+
+def has_junior_marker(title: str) -> bool:
+    return bool(_JUNIOR_TITLE.search(title or ""))
+
+
+def junior_eligible(job: dict) -> bool:
+    """No senior marker in the title and no ask for more than 2 years of experience."""
+    if _SENIOR_TITLE.search(job.get("title", "") or ""):
+        return False
+    yrs = years_required(job.get("description", "") or "")
+    return yrs is None or yrs <= 2
+
+
 # ── Domain the candidate does not want ───────────────────────────────────────
 
 _CONSTRUCTION = re.compile(
@@ -290,6 +314,9 @@ def score(job: dict, profile: dict, feedback: dict | None = None) -> dict:
     text = f"{title}\n{desc}"
 
     r_val, r_reason, finance = role_fit(title)
+    if finance and junior_eligible(job):
+        r_val = 0.6 if has_junior_marker(title) else 0.45
+        r_reason = "entry-level-friendly investment/finance role (you are open to junior finance)"
     s_val, s_reason = seniority_fit(title, desc, _candidate_years(profile))
     k_val, matched, missing = skills_fit(text, profile)
     mult, flags, positives = red_flags(text, profile, finance)

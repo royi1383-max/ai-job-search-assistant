@@ -95,6 +95,10 @@ ROLE_CATEGORIES = {
         # Added 2026-09: Associate/Specialist variants
         "Product Associate", "Growth Associate",
     ],
+    "🌱 Junior Finance & Investment": [
+        "Junior Investment Analyst", "Investment Associate", "Investment Analyst", "Junior Financial Analyst",
+        "Research Analyst", "Venture Capital Analyst", "Private Equity Analyst", "Fund Analyst",
+    ],
     "💰 Finance & Investment": [
         "Financial Analyst", "Finance Analyst", "Junior Analyst",
         "Corporate Finance Analyst", "FP&A Analyst",
@@ -144,6 +148,7 @@ PRIMARY_QUERIES = {
     "🧩 Product Management":    ["product manager", "associate product manager", "data product manager",
                                  "junior product manager", "product owner"],
     "🚀 Product & Strategy":    ["product analyst", "product operations", "monetization analyst"],
+    "🌱 Junior Finance & Investment": ["investment analyst", "investment associate", "junior financial analyst", "venture capital analyst", "private equity analyst", "research analyst", "fund analyst", "finance associate"],
     "💰 Finance & Investment":  ["investment analyst", "financial analyst", "portfolio analyst", "underwriting analyst"],
     "📅 Project Management":    ["project manager", "program manager", "implementation manager",
                                  "junior project manager", "project coordinator"],
@@ -164,6 +169,7 @@ PRIMARY_QUERIES_HE = {
                                  "אנליסט ציות", "אנליסט הונאות", "תפעול עסקי"],
     "🧩 Product Management":    ["מנהל מוצר"],
     "🚀 Product & Strategy":    ["אנליסט צמיחה", "אנליסט מוצר"],
+    "🌱 Junior Finance & Investment": ["אנליסט השקעות", "אנליסטית השקעות", "אסוסייט השקעות", "אנליסט פיננסי", "אנליסט מחקר", "אנליסט קרן"],
     "💰 Finance & Investment":  ["כלכלן", "אנליסט פיננסי", "אנליסט השקעות", "אנליסט סיכונים", "אנליסט אשראי"],
     "📅 Project Management":    ["מנהל פרויקטים", "רכז פרויקטים", "מנהל תוכנית"],
     "🧭 Consulting":            ["יועץ אסטרטגי", "יועץ עסקי"],
@@ -258,6 +264,11 @@ MATCH_KEYWORDS = {
         "product ops", "product coordinator", "product growth", "growth product",
         "product intelligence",
     ],
+    "🌱 Junior Finance & Investment": [
+        "investment analyst", "investment associate", "financial analyst", "finance analyst", "research analyst",
+        "fund analyst", "venture capital analyst", "vc analyst", "private equity analyst", "pe analyst",
+        "portfolio analyst", "associate analyst", "junior analyst", "finance associate", "equity analyst", "credit analyst",
+    ],
     "💰 Finance & Investment": [
         "financial planning", "financial planner", "financial advisor",
         "financial analyst", "investment analyst", "portfolio analyst",
@@ -324,6 +335,9 @@ MATCH_KEYWORDS_HE = {
     "🚀 Product & Strategy": [
         "אנליסט צמיחה", "אנליסט מוצר", "אנליסט קמפיינים",
     ],
+    "🌱 Junior Finance & Investment": [
+        "אנליסט השקעות", "אנליסטית השקעות", "אנליסט פיננסי", "אסוסייט", "אנליסט מחקר", "אנליסט אשראי", "אנליסט קרן", "אנליסט הון סיכון",
+    ],
     "💰 Finance & Investment": [
         "תכנון פיננסי", "אנליסט מחקר סחיר", "אנליסט מאקרו", "אנליסטית השקעות", "אנליסט.ית השקעות", "אנליסט/ית השקעות",
         "כלכלן", "אנליסט פיננסי", "אנליסט השקעות", "אנליסט סיכונים",
@@ -349,6 +363,12 @@ MATCH_KEYWORDS_HE = {
 # candidate doesn't have. These terms veto a match for their category even
 # though the base keyword is present.
 CATEGORY_EXCLUDE_KEYWORDS = {
+    "🌱 Junior Finance & Investment": [
+        # juniors only: no seniority, management or non-investment finance
+        "senior", "sr.", "sr ", "director", "head of", "vp ", "vice president", "principal", "lead", "manager",
+        "partner", "סמנכ", "בכיר", "בכירה", "מנהל", "מנהלת", "ראש צוות", "פרטנר",
+        "actuar", "tax", "audit", "accountant", "רו\"ח", "אקטואר",
+    ],
     "📅 Project Management": [
         "technical", "r&d", "it project", "npi", "engineering",
         "release manager", "scrum", "agile",

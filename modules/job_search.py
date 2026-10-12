@@ -379,6 +379,11 @@ def _he_keyword_pattern(phrase: str) -> re.Pattern:
     return _he_pattern_cache[phrase]
 
 
+JUNIOR_FINANCE = "🌱 Junior Finance & Investment"
+# extra per-category test beyond the title keywords (needs the job's description)
+CATEGORY_PREDICATES = {JUNIOR_FINANCE: matching.junior_eligible}
+
+
 def _matches_categories(job: dict, selected_categories: list[str]) -> bool:
     """Return True if job title contains at least one keyword from any selected category."""
     if not selected_categories:
@@ -388,9 +393,9 @@ def _matches_categories(job: dict, selected_categories: list[str]) -> bool:
     for cat in selected_categories:
         if any(ex in title for ex in CATEGORY_EXCLUDE_KEYWORDS.get(cat, [])):
             continue
-        if any(kw in title for kw in MATCH_KEYWORDS.get(cat, [])):
-            return True
-        if any(_he_keyword_pattern(kw).search(title_he) for kw in MATCH_KEYWORDS_HE.get(cat, [])):
+        keyword_hit = (any(kw in title for kw in MATCH_KEYWORDS.get(cat, []))
+                       or any(_he_keyword_pattern(kw).search(title_he) for kw in MATCH_KEYWORDS_HE.get(cat, [])))
+        if keyword_hit and CATEGORY_PREDICATES.get(cat, lambda j: True)(job):
             return True
     return False
 
@@ -1294,6 +1299,10 @@ def _fetch_amazon() -> list[dict]:
 # saved by `python -m tools.site_login hiremetech` (a dedicated Chrome profile;
 # no password is stored). Without that login the source is skipped.
 _HIREME_BASE = "https://hiremetech.com"
+# HireMe's title filter is a substring match on the whole phrase, so finance roles
+# need short terms ("associate" finds 78 jobs, "investment analyst" finds 3).
+_HIREME_FINANCE_TERMS = ["associate", "investment", "financial", "finance analyst", "equity", "research analyst",
+                         "private equity", "venture", "fund", "אנליסט השקעות", "אסוסייט", "אנליסט פיננסי"]
 _HIREME_LOCK = __import__("threading").Lock()    # one Chrome per profile at a time
 HIREME_STATUS = {"state": "unknown"}              # unknown | ok | not_logged_in | expired
 
@@ -1491,7 +1500,10 @@ def search_jobs(
     if "Amazon" in sources:
         fetch_tasks.append(_fetch_amazon)
     if "HireMe" in sources:
-        fetch_tasks.append(lambda: _fetch_hiremetech(tuple(queries)))
+        hm_queries = list(queries)
+        if selected_categories and JUNIOR_FINANCE in selected_categories:
+            hm_queries += [t for t in _HIREME_FINANCE_TERMS if t not in hm_queries]
+        fetch_tasks.append(lambda: _fetch_hiremetech(tuple(hm_queries)))
     if "Workday" in sources:
         fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
     if "LinkedIn" in sources:
@@ -1991,7 +2003,7 @@ def _render_jobs(lang: str):
         selected_categories = st.multiselect(
             cat_label,
             list(ROLE_CATEGORIES.keys()),
-            default=["📊 Data & Analytics", "💼 Business & Operations"],
+            default=["📊 Data & Analytics", "💼 Business & Operations", JUNIOR_FINANCE],
             label_visibility="collapsed",
             placeholder="בחר תחומים..." if lang == "he" else "Select categories...",
         )
