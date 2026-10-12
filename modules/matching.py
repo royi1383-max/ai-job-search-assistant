@@ -199,6 +199,80 @@ def red_flags(text: str, profile: dict, finance_role: bool) -> tuple[float, list
     return mult, flags, pos
 
 
+# ── Learning from the candidate's own marks ───────────────────────────────────
+
+_GENERIC_TOKENS = {
+    "analyst", "data", "business", "product", "senior", "junior", "manager", "lead", "specialist", "engineer",
+    "israel", "team", "and", "the", "for", "with", "אנליסט", "אנליסטית", "נתונים", "עסקי", "מוצר", "בכיר", "בכירה",
+    "מנהל", "מנהלת", "ית", "מומחה", "מומחית", "לחברת", "חברת", "בתחום", "אגף",
+}
+MIN_MARKS = 2   # a signal needs this many net marks before it moves the score
+
+
+def _tokens(title: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z֐-׿&]{3,}", (title or "").lower()) if t not in _GENERIC_TOKENS}
+
+
+def _company_norm(name: str) -> str:
+    return re.sub(r"[^\w]", "", (name or "").lower())
+
+
+def build_feedback_model(irrelevant: list[dict], relevant: list[dict]) -> dict:
+    """Turn marked jobs into per-title-word and per-company counts.
+
+    irrelevant: jobs the candidate rejected; relevant: jobs marked relevant,
+    saved or applied to. Counts are net (rejections minus 2x endorsements), so
+    one endorsement cancels a couple of rejections of the same word/company.
+    """
+    tok: dict[str, int] = {}
+    comp: dict[str, int] = {}
+    for jobs, w in ((irrelevant, 1), (relevant, -2)):
+        for j in jobs:
+            for t in _tokens(j.get("title", "")):
+                tok[t] = tok.get(t, 0) + w
+            c = _company_norm(j.get("company", ""))
+            if c:
+                comp[c] = comp.get(c, 0) + w
+    return {"tokens": tok, "companies": comp, "n": len(irrelevant) + len(relevant)}
+
+
+def feedback_adjust(job: dict, model: dict | None) -> tuple[float, list[str]]:
+    """-> (multiplier, notes) from what the candidate marked before."""
+    if not model or not model.get("n"):
+        return 1.0, []
+    mult, notes = 1.0, []
+    c = _company_norm(job.get("company", ""))
+    net_c = model["companies"].get(c, 0) if c else 0
+    if net_c >= MIN_MARKS:
+        mult *= 0.7
+        notes.append("you marked other jobs at this company as not relevant")
+    elif net_c <= -1:
+        mult *= 1.1
+        notes.append("you saved/liked jobs at this company")
+    bad = sorted(t for t in _tokens(job.get("title", "")) if model["tokens"].get(t, 0) >= MIN_MARKS)
+    if bad:
+        mult *= 0.8
+        notes.append("similar title to jobs you rejected: " + ", ".join(bad[:3]))
+    return mult, notes
+
+
+# ── Domain the candidate does not want ───────────────────────────────────────
+
+_CONSTRUCTION = re.compile(
+    r"construction|urban renewal|real[- ]estate|contractor|civil engineering|site manager|building (permit|project)|residential project|"
+    r"בניה|בנייה|בנוי|התחדשות עירונית|פינוי[ -]?בינוי|תמ\"א|תמ״א|קבלן|קבלנים|נדל\"ן|נדלן|אתר בנייה|שיפוצים|אדריכל|מהנדס בניין|הנדסה אזרחית",
+    re.I)
+
+
+def construction_domain(title: str, desc: str) -> bool:
+    """Construction / urban-renewal / real-estate project work: a title hit is
+    decisive; in the description it takes two distinct hits (one stray mention
+    in a company blurb is not enough)."""
+    if _CONSTRUCTION.search(title or ""):
+        return True
+    return len({m.group(0).lower() for m in _CONSTRUCTION.finditer(desc or "")}) >= 2
+
+
 # ── Combined ──────────────────────────────────────────────────────────────────
 
 W_ROLE, W_SENIORITY, W_SKILLS = 0.40, 0.30, 0.30
@@ -210,7 +284,7 @@ def _candidate_years(profile: dict) -> float:
     return float(m.group(1)) if m else 3.0
 
 
-def score(job: dict, profile: dict) -> dict:
+def score(job: dict, profile: dict, feedback: dict | None = None) -> dict:
     title = job.get("title", "") or ""
     desc = job.get("description", "") or ""
     text = f"{title}\n{desc}"
@@ -219,11 +293,17 @@ def score(job: dict, profile: dict) -> dict:
     s_val, s_reason = seniority_fit(title, desc, _candidate_years(profile))
     k_val, matched, missing = skills_fit(text, profile)
     mult, flags, positives = red_flags(text, profile, finance)
+    if construction_domain(title, desc):
+        mult *= 0.45
+        flags.append("construction / urban-renewal / real-estate domain (outside your target)")
 
     base = W_ROLE * r_val + W_SENIORITY * s_val + W_SKILLS * (k_val if k_val is not None else _UNKNOWN_SKILLS)
-    total = base * mult
+    fb_mult, learned = feedback_adjust(job, feedback)
+    total = base * mult * fb_mult
     if r_val <= 0.25:
         total = min(total, 0.35)
+    if any(f.startswith("construction") for f in flags):
+        total = min(total, 0.3)
     if s_val <= 0.2:
         total = min(total, 0.4)
 
@@ -235,5 +315,6 @@ def score(job: dict, profile: dict) -> dict:
         "skills": (None if k_val is None else round(k_val, 2), matched, missing),
         "flags": flags,
         "positives": positives,
+        "learned": learned,
         "confidence": confidence,
     }

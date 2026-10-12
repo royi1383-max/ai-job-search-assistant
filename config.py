@@ -259,6 +259,7 @@ MATCH_KEYWORDS = {
         "product intelligence",
     ],
     "💰 Finance & Investment": [
+        "financial planning", "financial planner", "financial advisor",
         "financial analyst", "investment analyst", "portfolio analyst",
         "fund analyst", "equity research", "research analyst",
         "capital markets", "venture capital", "private equity",
@@ -324,6 +325,7 @@ MATCH_KEYWORDS_HE = {
         "אנליסט צמיחה", "אנליסט מוצר", "אנליסט קמפיינים",
     ],
     "💰 Finance & Investment": [
+        "תכנון פיננסי", "אנליסט מחקר סחיר", "אנליסט מאקרו", "אנליסטית השקעות", "אנליסט.ית השקעות", "אנליסט/ית השקעות",
         "כלכלן", "אנליסט פיננסי", "אנליסט השקעות", "אנליסט סיכונים",
         "אנליסט אשראי", "בקרה תקציבית", "בקר תקציב",
         # Added 2026-09: insurance-adjacent titles
@@ -353,6 +355,12 @@ CATEGORY_EXCLUDE_KEYWORDS = {
         # Added 2026-10: delivery/IT/construction project roles seen matching
         "software project", "construction", "data center", "datacenter", "civil",
         "electrical", "mechanical", "site manager", "infrastructure",
+        # 2026-10 (candidate feedback): construction / urban-renewal / real-estate
+        # project management is outside the target domain
+        "real estate", "urban renewal", "contractor", "building", "residential",
+        "בניה", "בנייה", "בנוי", "התחדשות עירונית", "פינוי בינוי", "פינוי-בינוי", 'תמ"א', "תמ״א",
+        "קבלן", "קבלנים", "נדל\"ן", "נדלן", "אתר בנייה", "שיפוצים", "תשתיות", "אדריכל", "מהנדס בניין",
+        "מפקח", "הנדסה אזרחית", "יזמות נדל",
     ],
     # Generic "analyst" is a catch-all, so strip analysts from other domains.
     # Finance-desk analysts still match via the Finance & Investment category.
@@ -364,12 +372,24 @@ CATEGORY_EXCLUDE_KEYWORDS = {
         "fund analyst", "investment analyst", "financial analyst", "fp&a",
         "risk analyst", "wealth management", "trading analyst", "market risk",
         "underwriting", "claims analyst", "actuar",
+        # 2026-10 (candidate feedback): investment / credit / financial-planning
+        # analysts are finance roles (Finance & Investment category), not analysis
+        "אנליסט השקעות", "אנליסטית השקעות", "אנליסט.ית השקעות", "אנליסט/ית השקעות", "השקעות",
+        "אשראי", "פיננסי", "פיננסים", "תכנון פיננסי", "מימון", "מחקר סחיר", "לא סחיר", "מאקרו",
+        "שוק ההון", "ניירות ערך", "נוסטרו", "תיקי השקעות", "חיתום", "אקטואר", "יועץ פנסיוני",
+        "financial planning", "financial planner", "investment", "סיכונים", "treasury",
     ],
     # Generic ops-manager / strategy titles also appear for non-business roles.
     "💼 Business & Operations": [
         "facilities", "technical operations", "it operations", "secops", "devops",
         "security operations", "network operations", "warehouse", "store manager",
         "field operations", "data center", "datacenter",
+        # 2026-10 (candidate feedback): investment / credit / financial-planning
+        # analysts are finance roles (Finance & Investment category), not analysis
+        "אנליסט השקעות", "אנליסטית השקעות", "אנליסט.ית השקעות", "אנליסט/ית השקעות", "השקעות",
+        "אשראי", "פיננסי", "פיננסים", "תכנון פיננסי", "מימון", "מחקר סחיר", "לא סחיר", "מאקרו",
+        "שוק ההון", "ניירות ערך", "נוסטרו", "תיקי השקעות", "חיתום", "אקטואר", "יועץ פנסיוני",
+        "financial planning", "financial planner", "investment", "סיכונים", "treasury",
     ],
     # Generic "consultant": IT / security / niche-domain consulting is not the
     # strategy-ops consulting this candidate comes from (Aman Consulting).

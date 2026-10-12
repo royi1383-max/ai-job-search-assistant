@@ -181,7 +181,7 @@ _SOURCE_PRIORITY = {name: i for i, name in enumerate([
 
 _COMPANY_NOISE = {
     "בעמ", "ltd", "limited", "inc", "llc", "corp", "corporation", "co", "group",
-    "קבוצת", "קבוצה", "חברת", "technologies", "technology", "tech", "טכנולוגיות",
+    "קבוצת", "קבוצה", "חברת", "technologies", "technology", "tech", "טכנולוגיות", "ביטוח", "בנק", "גרופ", "insurance", "finance", "and",
     "israel", "ישראל", "ופיננסים", "the",
 }
 
@@ -192,10 +192,41 @@ def _norm_text(s: str) -> str:
     return re.sub(r"\s+", " ", s)
 
 
+def _base_key(name: str) -> str:
+    return "".join(t for t in _norm_text(name).split() if t not in _COMPANY_NOISE)
+
+
+_COMPANY_ALIASES: dict[str, str] | None = None
+
+
+def _company_aliases() -> dict[str, str]:
+    """Hebrew spelling -> English key, from the company DB's `he` field, so
+    "בנק לאומי" on AllJobs and "Bank Leumi" on LinkedIn dedupe as one employer."""
+    global _COMPANY_ALIASES
+    if _COMPANY_ALIASES is None:
+        from config import ISRAELI_COMPANIES
+        aliases: dict[str, str] = {}
+        for cos in ISRAELI_COMPANIES.values():
+            for co in cos:
+                en, he = _base_key(co["name"]), _base_key(co.get("he") or "")
+                if en and he and he != en and len(he) >= 3:
+                    aliases[he] = en
+        _COMPANY_ALIASES = aliases
+    return _COMPANY_ALIASES
+
+
 def _company_key(name: str) -> str:
     """Boards spell the same employer differently ("Hello Heart"/"Helloheart",
-    "X בע"מ"/"X"): drop legal/filler words and spaces so those compare equal."""
-    return "".join(t for t in _norm_text(name).split() if t not in _COMPANY_NOISE)
+    "X בע"מ"/"X", Hebrew vs English): drop legal/filler words and spaces, then
+    map known Hebrew names to their English key."""
+    aliases = _company_aliases()
+    # mixed-language names ("Clal Insurance & Finance - כלל ביטוח ופיננסים"): try each part
+    parts = [p for p in re.split(r"\s[-|/–]\s|\s[-|/–]|[-|/–]\s", name or "") if p.strip()] or [name or ""]
+    keys = [_base_key(p) for p in parts]
+    for k in keys:
+        if k in aliases:
+            return aliases[k]
+    return keys[0] if keys else ""
 
 
 def _job_dedup_key(job: dict) -> tuple:
@@ -1322,10 +1353,70 @@ def search_jobs(
 
 # ── Match scoring ─────────────────────────────────────────────────────────────
 
+# ── Candidate feedback ("relevant" / "not relevant") ─────────────────────────
+# Persisted per company+title so the mark follows the job across sources, and
+# fed back into the score (matching.build_feedback_model).
+_FEEDBACK_PATH = os.path.join(DATA_DIR, "job_feedback.json")
+_fb_cache: dict = {"stamp": None, "model": None}
+
+
+def _feedback_key(job: dict) -> str:
+    return "|".join(_job_dedup_key(job))
+
+
+def _load_feedback() -> dict:
+    try:
+        with open(_FEEDBACK_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def mark_job(job: dict, label: str | None) -> None:
+    """label: "irrelevant", "relevant", or None to clear."""
+    data = _load_feedback()
+    key = _feedback_key(job)
+    if label is None:
+        data.pop(key, None)
+    else:
+        data[key] = {"label": label, "title": job.get("title", ""), "company": job.get("company", ""),
+                     "ts": datetime.now().strftime("%Y-%m-%d")}
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(_FEEDBACK_PATH, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+
+
+def job_label(job: dict):
+    return (_load_feedback().get(_feedback_key(job)) or {}).get("label")
+
+
+def _mtime(path: str):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return None
+
+
+def _feedback_model() -> dict:
+    """Rebuilt only when the feedback or tracker file changes."""
+    stamp = (_mtime(_FEEDBACK_PATH), _mtime(APPLICATIONS_PATH))
+    if _fb_cache["stamp"] != stamp:
+        marks = _load_feedback().values()
+        bad = [m for m in marks if m.get("label") == "irrelevant"]
+        good = [m for m in marks if m.get("label") == "relevant"]
+        try:
+            with open(APPLICATIONS_PATH, encoding="utf-8") as f:
+                good += [a for a in json.load(f) if a.get("stage") in ("Saved", "Applied", "Phone Screen", "Interview", "Offer")]
+        except Exception:
+            pass
+        _fb_cache.update(stamp=stamp, model=matching.build_feedback_model(bad, good))
+    return _fb_cache["model"]
+
+
 def score_job(job: dict, profile: dict) -> float:
     if not profile.get("skills") and not profile.get("target_roles"):
         return 0.5
-    return matching.score(job, profile)["score"]
+    return matching.score(job, profile, _feedback_model())["score"]
 
 
 # LinkedIn search cards carry no description, so the scorer was blind to
@@ -1402,7 +1493,7 @@ _CONFIDENCE_LABEL = {
 def _render_match_breakdown(job: dict, profile: dict, lang: str) -> None:
     he = lang == "he"
     L = (lambda h, e: h if he else e)
-    info = matching.score(job, profile)
+    info = matching.score(job, profile, _feedback_model())
     chip = lambda s, cls: f'<span class="skill-tag {cls}">{_html.escape(s)}</span>'
     with st.expander("🎯 " + L("למה הציון הזה", "Why this score")):
         role_v, role_why = info["role"]
@@ -1421,7 +1512,16 @@ def _render_match_breakdown(job: dict, profile: dict, lang: str) -> None:
             st.markdown("⚠️ " + f)
         for p in info["positives"]:
             st.markdown("✅ " + p)
+        for n in info["learned"]:
+            st.markdown("🧠 " + L("למדתי ממך: ", "Learned from you: ") + n)
         st.caption(L("ביטחון בציון: ", "Score confidence: ") + _CONFIDENCE_LABEL[info["confidence"]][0 if he else 1])
+
+
+def _set_mark(job: dict, label, profile: dict) -> None:
+    mark_job(job, label)
+    for j in st.session_state.get("job_results", []):
+        j["match"] = score_job(j, profile)
+    st.rerun()
 
 
 def render_job_card(job: dict, lang: str, key_prefix: str = "") -> None:
@@ -1503,7 +1603,7 @@ def render_job_card(job: dict, lang: str, key_prefix: str = "") -> None:
 
         uid = job.get("id", _stable_hash(job.get("url", "") + job.get("title", "")))
 
-        c1, c2, c3 = st.columns([1, 1, 2])
+        c1, c2, c5, c6, c3 = st.columns([1, 1, 1, 1, 2])
         with c1:
             if st.button("📄 " + ("קו\"ח" if lang == "he" else "Build CV"),
                          key=f"{key_prefix}cv_{uid}"):
@@ -1517,6 +1617,15 @@ def render_job_card(job: dict, lang: str, key_prefix: str = "") -> None:
                 # source of truth; no separate session-only list.
                 _add_to_tracker(job)
                 st.toast("✅ " + ("נשמר!" if lang == "he" else "Saved!"))
+        label = job_label(job)
+        with c5:
+            if st.button("👍" if label != "relevant" else "↩ 👍", key=f"{key_prefix}good_{uid}",
+                         help="מתאים לי — ילמד את הציון" if lang == "he" else "Relevant — teaches the score"):
+                _set_mark(job, None if label == "relevant" else "relevant", profile)
+        with c6:
+            if st.button("🚫" if label != "irrelevant" else "↩ 🚫", key=f"{key_prefix}bad_{uid}",
+                         help="לא רלוונטי — יוסתר וילמד את הציון" if lang == "he" else "Not relevant — hides it and teaches the score"):
+                _set_mark(job, None if label == "irrelevant" else "irrelevant", profile)
         with c3:
             if job.get("url"):
                 st.link_button(
@@ -1605,14 +1714,16 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
                                   format_func=lambda k: site_opts[k], key="rf_sites")
         srcs = r2[2].multiselect(L("מקור", "Source"), present_sources, key="rf_srcs")
 
-        r3 = st.columns([2, 2, 1])
+        r3 = st.columns([2, 2, 2])
         keep_undated = r3[0].checkbox(L("כלול משרות בלי תאריך באתר", "Include jobs with no posted date"),
                                       value=True, key="rf_undated")
         hide_anon = r3[1].checkbox(L("הסתר משרות חסויות (בלי שם חברה)", "Hide confidential (no company name)"),
                                    value=False, key="rf_anon")
+        show_hidden = r3[2].checkbox(L("הצג שסימנתי כלא רלוונטי", "Show ones I rejected"), value=False, key="rf_showhidden")
         r3[2].button(L("איפוס", "Reset"), on_click=_reset_result_filters, key="rf_reset_btn")
 
     fs_max, po_max = _FS_OPTIONS[fs_i][0], _POSTED_OPTIONS[po_i][0]
+    marks = _load_feedback()
     allowed_by_site = set().union(*(_SITE_TYPES[k][2] for k in sites)) if sites else None
     needle = text.strip().lower()
 
@@ -1636,6 +1747,8 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
         if srcs and j["source"] not in srcs:
             continue
         if hide_anon and not (j.get("company") or "").strip():
+            continue
+        if not show_hidden and (marks.get(_feedback_key(j)) or {}).get("label") == "irrelevant":
             continue
         if needle and needle not in " ".join(
                 (j.get("title", ""), j.get("company", ""), j.get("location", ""))).lower():
