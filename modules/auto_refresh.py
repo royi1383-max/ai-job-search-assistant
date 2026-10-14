@@ -25,7 +25,7 @@ CHECK_EVERY_S = 600
 MAX_SEEN = 5000
 
 DEFAULT_SETTINGS = {
-    "categories": ["📊 Data & Analytics", "💼 Business & Operations", "🌱 Junior Finance & Investment"],
+    "categories": ["📊 Data & Analytics", "💼 Business & Operations", "🧭 Consulting", "🌱 Junior Finance & Investment"],
     "exp_level": "Mid (2-5 שנים)",
     "sources": None,          # None = every source
     "custom_role": "",

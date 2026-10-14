@@ -2030,7 +2030,7 @@ def _render_jobs(lang: str):
         selected_categories = st.multiselect(
             cat_label,
             list(ROLE_CATEGORIES.keys()),
-            default=["📊 Data & Analytics", "💼 Business & Operations", JUNIOR_FINANCE],
+            default=["📊 Data & Analytics", "💼 Business & Operations", "🧭 Consulting", JUNIOR_FINANCE],
             label_visibility="collapsed",
             placeholder="בחר תחומים..." if lang == "he" else "Select categories...",
         )

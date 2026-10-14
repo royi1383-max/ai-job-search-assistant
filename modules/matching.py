@@ -22,6 +22,7 @@ _CORE = [
     r"אנליסט(ית)? (נתונים|עסקי|מוצר|bi|שיווק|דאטה)", r"דאטה אנליסט", r"אנליסט(ית)? bi",
 ]
 _ADJACENT = [
+    r"operations (manager|coordinator|associate|lead|specialist|analyst)", r"operation(s|al) excellence", r"continuous improvement", r"organi[sz]ation(al)? (and|&) methods", r"org(anization)? ?(&|and) ?methods", r"o&m analyst", r"organi[sz]ational (consultant|development)", r"(operations|process|business|management|strategy) consult", r"consulting (analyst|associate)", r"(^|\s)consultant", r"ארגון ושיטות", r"תפעול", r"אופרציה", r"מצוינות תפעולית", r"מצויינות תפעולית", r"שיפור (מתמיד|תהליכים)", r"ייעול תהליכים", r"פיתוח ארגוני", r"יועץ|יועצת|ייעוץ", 
     r"business operations", r"bizops", r"operations analyst", r"strategy (&|and) operations",
     r"strategic (finance|analyst)", r"product operations", r"pricing analyst", r"analytics engineer",
     r"data scientist", r"bi developer", r"data engineer", r"product manager", r"program manager",
@@ -47,6 +48,13 @@ def _any(patterns: list[str], text: str) -> bool:
     return any(re.search(p, text, re.I) for p in patterns)
 
 
+# operations/consulting titles that are technical, not business: kept out of "related"
+_TECH_OPS = re.compile(
+    r"\b(it|devops|secops|network|security|technical|field|infrastructure|data ?center|warehouse|logistics center|store)\b"
+    r"|\b(sap|erp|oracle|salesforce|servicenow|dynamics)\b|מחשוב|סייבר|מחסן|אבטחת מידע|תשתיות"
+    r"|\b(flight|aviation|airline|airport|pilot|drone|people|hr|human resources|recruit(er|ing|ment)?|receptionist|office|facilit(y|ies)|bookkeep(er|ing)|payroll|customer (support|success|service)|call center|support|production|manufactur(e|ing)|restaurant|hotel|driver|courier|kitchen|clinic(al)?|nurse|teacher)|פיילוט|טיסות|תעופה|משאבי אנוש|קבלה|פקידה|חשבות שכר|הנהלת חשבונות|שירות לקוחות|תמיכה|ייצור|מסעדה|מלון|נהג|שליח", re.I)
+
+
 def role_fit(title: str) -> tuple[float, str, bool]:
     """-> (0..1, reason, finance_family)"""
     t = title.lower()
@@ -55,6 +63,8 @@ def role_fit(title: str) -> tuple[float, str, bool]:
     if _any(_CORE, t):
         return 1.0, "core analyst role (business / data / product / BI)", False
     if _any(_ADJACENT, t):
+        if _TECH_OPS.search(t):
+            return 0.1, "technical operations/consulting, not a business role", False
         return 0.6, "adjacent to your target roles", False
     if _any(_NOT_ANALYTICS, t):
         return 0.1, "role is outside the analyst family", False
@@ -288,6 +298,7 @@ def junior_eligible(job: dict) -> bool:
 # Anything that is not core/related is kept only when it is genuinely junior.
 
 _RELATED = [
+    r"operations (manager|coordinator|associate|lead|specialist|analyst)", r"operation(s|al) excellence", r"continuous improvement", r"organi[sz]ation(al)? (and|&) methods", r"org(anization)? ?(&|and) ?methods", r"o&m analyst", r"organi[sz]ational (consultant|development)", r"(operations|process|business|management|strategy) consult", r"consulting (analyst|associate)", r"(^|\s)consultant", r"ארגון ושיטות", r"תפעול", r"אופרציה", r"מצוינות תפעולית", r"מצויינות תפעולית", r"שיפור (מתמיד|תהליכים)", r"ייעול תהליכים", r"פיתוח ארגוני", r"יועץ|יועצת|ייעוץ", 
     r"business operations", r"bizops", r"strategy (&|and) operations", r"strategic analyst", r"product operations",
     r"pricing analyst", r"analytics engineer", r"bi developer", r"מפתח(ת)? bi", r"data scientist", r"commercial analyst",
     r"revenue operations", r"sales operations", r"process (analyst|improvement)", r"industrial engineer",
@@ -303,14 +314,14 @@ def relevance_tier(title: str) -> str:
         return "core"
     if _any(_FINANCE, t) or _ECONOMIST.search(t):
         return "finance"
-    if _any(_RELATED, t):
+    if _any(_RELATED, t) and not _TECH_OPS.search(t):
         return "related"
     return "stretch"
 
 
 _STRONG_SENIOR = re.compile(
-    r"(senior|sr\.?|lead|principal|director|head|vp|partner)|בכיר|בכירה|ראש צוות|סמנכ", re.I)
-_MANAGER = re.compile(r"manager|מנהל|מנהלת", re.I)
+    r"\b(senior|sr\.?|lead|principal|director|head|vp|partner)\b|בכיר|בכירה|ראש צוות|סמנכ", re.I)
+_MANAGER = re.compile(r"\bmanager\b|מנהל|מנהלת", re.I)
 
 
 def junior_evidence(job: dict) -> bool:
