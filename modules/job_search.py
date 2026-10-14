@@ -1357,6 +1357,7 @@ def _fetch_hiremetech(queries: tuple) -> list[dict]:
                                     "description": _strip_html(" ".join(filter(None, [
                                         j.get("description"), j.get("requirements")])))[:6000],
                                     "date": (j.get("posted_date") or "")[:10],
+                                    "years_required": (j.get("experience") or {}).get("min_years"),
                                 })
                             if not data.get("pagination", {}).get("has_more") or len(jobs) < 100:
                                 break
@@ -1898,6 +1899,20 @@ def _days_since(date_str: str):
     return (datetime.now() - datetime.strptime(d, "%Y-%m-%d")).days
 
 
+_MAX_YEARS_OPTIONS = [(None, "הכל", "Any"), (2, "עד 2 שנים", "Up to 2 yrs"), (3, "עד 3 שנים", "Up to 3 yrs"),
+                      (4, "עד 4 שנים", "Up to 4 yrs"), (5, "עד 5 שנים", "Up to 5 yrs")]
+_DEFAULT_MAX_YEARS_IDX = 3   # up to 4 years
+
+
+def _job_years(job: dict):
+    """Years of experience the posting asks for: the source's structured value if
+    it has one, else parsed from the description; None when it does not say."""
+    if "_yrs" not in job:
+        y = job.get("years_required")
+        job["_yrs"] = y if isinstance(y, (int, float)) else matching.years_required(job.get("description", ""))
+    return job["_yrs"]
+
+
 def _job_categories(job: dict) -> list[str]:
     if "_cats" not in job:
         job["_cats"] = [c for c in ROLE_CATEGORIES if _matches_categories(job, [c])]
@@ -1935,17 +1950,21 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
                                   format_func=lambda k: site_opts[k], key="rf_sites")
         srcs = r2[2].multiselect(L("מקור", "Source"), present_sources, key="rf_srcs")
 
-        r3 = st.columns([2, 2, 2])
+        r3 = st.columns([2, 2, 2, 2])
         keep_undated = r3[0].checkbox(L("כלול משרות בלי תאריך באתר", "Include jobs with no posted date"),
                                       value=True, key="rf_undated")
         hide_anon = r3[1].checkbox(L("הסתר משרות חסויות (בלי שם חברה)", "Hide confidential (no company name)"),
                                    value=False, key="rf_anon")
+        yrs_i = r3[3].selectbox(L("ניסיון נדרש", "Required experience"), range(len(_MAX_YEARS_OPTIONS)),
+                                index=_DEFAULT_MAX_YEARS_IDX, key="rf_maxyrs",
+                                format_func=lambda i: _MAX_YEARS_OPTIONS[i][1 if he else 2])
         only_new = r3[0].checkbox(L("רק חדשות מאז הביקור האחרון", "Only new since last visit"), value=False, key="rf_onlynew")
         show_hidden = r3[2].checkbox(L("הצג שסימנתי כלא רלוונטי", "Show ones I rejected"), value=False, key="rf_showhidden")
         r3[2].button(L("איפוס", "Reset"), on_click=_reset_result_filters, key="rf_reset_btn")
 
     fs_max, po_max = _FS_OPTIONS[fs_i][0], _POSTED_OPTIONS[po_i][0]
     marks = _load_feedback()
+    max_years = _MAX_YEARS_OPTIONS[yrs_i][0]
     allowed_by_site = set().union(*(_SITE_TYPES[k][2] for k in sites)) if sites else None
     needle = text.strip().lower()
 
@@ -1970,6 +1989,10 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
             continue
         if hide_anon and not (j.get("company") or "").strip():
             continue
+        if max_years is not None:
+            yrs = _job_years(j)
+            if yrs is not None and yrs > max_years:
+                continue
         if only_new and not j.get("_new"):
             continue
         if not show_hidden and (marks.get(_feedback_key(j)) or {}).get("label") == "irrelevant":
