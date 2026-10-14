@@ -381,7 +381,7 @@ def _he_keyword_pattern(phrase: str) -> re.Pattern:
 
 JUNIOR_FINANCE = "🌱 Junior Finance & Investment"
 # extra per-category test beyond the title keywords (needs the job's description)
-CATEGORY_PREDICATES = {JUNIOR_FINANCE: matching.junior_eligible}
+CATEGORY_PREDICATES = {JUNIOR_FINANCE: matching.passes_relevance}
 
 
 def _matches_categories(job: dict, selected_categories: list[str]) -> bool:
@@ -1958,6 +1958,8 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
         yrs_i = r3[3].selectbox(L("ניסיון נדרש", "Required experience"), range(len(_MAX_YEARS_OPTIONS)),
                                 index=_DEFAULT_MAX_YEARS_IDX, key="rf_maxyrs",
                                 format_func=lambda i: _MAX_YEARS_OPTIONS[i][1 if he else 2])
+        strict_rel = st.columns(1)[0].checkbox(L("הסתר משרות שלא קשורות לרקע שלי (אלא אם ג'וניור)", "Hide roles unrelated to my background (unless entry-level)"),
+                                    value=True, key="rf_relevance")
         only_new = r3[0].checkbox(L("רק חדשות מאז הביקור האחרון", "Only new since last visit"), value=False, key="rf_onlynew")
         show_hidden = r3[2].checkbox(L("הצג שסימנתי כלא רלוונטי", "Show ones I rejected"), value=False, key="rf_showhidden")
         r3[2].button(L("איפוס", "Reset"), on_click=_reset_result_filters, key="rf_reset_btn")
@@ -1993,6 +1995,8 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
             yrs = _job_years(j)
             if yrs is not None and yrs > max_years:
                 continue
+        if strict_rel and not matching.passes_relevance(j):
+            continue
         if only_new and not j.get("_new"):
             continue
         if not show_hidden and (marks.get(_feedback_key(j)) or {}).get("label") == "irrelevant":

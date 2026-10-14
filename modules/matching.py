@@ -280,6 +280,70 @@ def junior_eligible(job: dict) -> bool:
     return yrs is None or yrs <= 2
 
 
+# ── Relevance tier: how clearly a title connects to the candidate's background ──
+# core     business / data / product / BI analyst (what the candidate did)
+# related  close neighbours: bizops, strategy & ops, pricing, industrial engineer...
+# finance  investment / finance / economist roles (no finance degree)
+# stretch  everything else (product manager, program manager, data engineer, ...)
+# Anything that is not core/related is kept only when it is genuinely junior.
+
+_RELATED = [
+    r"business operations", r"bizops", r"strategy (&|and) operations", r"strategic analyst", r"product operations",
+    r"pricing analyst", r"analytics engineer", r"bi developer", r"מפתח(ת)? bi", r"data scientist", r"commercial analyst",
+    r"revenue operations", r"sales operations", r"process (analyst|improvement)", r"industrial engineer",
+    r"מהנדס(ת)? תעשייה", r"ניתוח (נתונים|עסקי)", r"אנליסט(ית)? (תפעול|תמחור|אסטרטגי)", r"אנליסט",
+    r"operations analyst", r"supply chain analyst",
+]
+_ECONOMIST = re.compile(r"כלכלן|כלכלנית|economist", re.I)
+
+
+def relevance_tier(title: str) -> str:
+    t = (title or "").lower()
+    if _any(_CORE, t):
+        return "core"
+    if _any(_FINANCE, t) or _ECONOMIST.search(t):
+        return "finance"
+    if _any(_RELATED, t):
+        return "related"
+    return "stretch"
+
+
+_STRONG_SENIOR = re.compile(
+    r"(senior|sr\.?|lead|principal|director|head|vp|partner)|בכיר|בכירה|ראש צוות|סמנכ", re.I)
+_MANAGER = re.compile(r"manager|מנהל|מנהלת", re.I)
+
+
+def junior_evidence(job: dict) -> bool:
+    """Positive sign the posting suits a beginner: a junior marker in the title or a
+    stated requirement of at most 2 years. Senior/lead/director always block; the
+    bare word "manager" blocks only without such evidence ("Associate Product
+    Manager" is fine, "Product Manager" is not)."""
+    title = job.get("title", "") or ""
+    if _STRONG_SENIOR.search(title):
+        return False
+    yrs = job.get("years_required")
+    if not isinstance(yrs, (int, float)):
+        yrs = years_required(job.get("description", "") or "")
+    evidence = bool(_JUNIOR_TITLE.search(title)) or (yrs is not None and yrs <= 2)
+    return evidence
+
+
+def passes_relevance(job: dict) -> bool:
+    """core/related always pass; finance passes when junior-eligible (economists need
+    a junior marker or <=1 year); anything else needs positive junior evidence."""
+    tier = relevance_tier(job.get("title", ""))
+    if tier in ("core", "related"):
+        return True
+    if tier == "finance":
+        if not junior_eligible(job):
+            return False
+        if _ECONOMIST.search(job.get("title", "") or ""):
+            yrs = years_required(job.get("description", "") or "")
+            return bool(_JUNIOR_TITLE.search(job.get("title", ""))) or (yrs is not None and yrs <= 1)
+        return True
+    return junior_evidence(job)
+
+
 # ── Domain the candidate does not want ───────────────────────────────────────
 
 _CONSTRUCTION = re.compile(
@@ -331,6 +395,9 @@ def score(job: dict, profile: dict, feedback: dict | None = None) -> dict:
         total = min(total, 0.35)
     if any(f.startswith("construction") for f in flags):
         total = min(total, 0.3)
+    if not passes_relevance(job):
+        total = min(total, 0.3)
+        flags.append("no clear link to your degree/experience and not entry-level")
     if s_val <= 0.2:
         total = min(total, 0.4)
 
