@@ -103,6 +103,9 @@ ROLE_CATEGORIES = {
         # Added 2026-09: Associate/Specialist variants
         "Product Associate", "Growth Associate",
     ],
+    "🎓 Student & Entry-Level": [
+        "Student", "Student Position", "Working Student", "Internship", "Intern", "Junior", "Graduate Program", "Entry Level",
+    ],
     "🏷️ Data Quality & AI Ops": [
         "Data Quality Analyst", "Data Annotation Specialist", "Data Labeling Specialist", "AI Data Specialist",
         "Data Operations Analyst", "Data Operations Specialist", "AI Operations Specialist", "LLM Evaluation Specialist",
@@ -170,6 +173,7 @@ PRIMARY_QUERIES = {
     "🧩 Product Management":    ["product manager", "associate product manager", "data product manager",
                                  "junior product manager", "product owner"],
     "🚀 Product & Strategy":    ["product analyst", "product operations", "monetization analyst"],
+    "🎓 Student & Entry-Level": ["student", "internship", "junior", "graduate program", "entry level"],
     "🏷️ Data Quality & AI Ops": ["data quality", "data annotation", "data labeling", "data operations", "ai operations", "trust and safety", "ai trainer"],
     "🌱 Junior Finance & Investment": ["investment analyst", "investment associate", "junior financial analyst", "venture capital analyst", "private equity analyst", "research analyst", "fund analyst", "finance associate"],
     "💰 Finance & Investment":  ["investment analyst", "financial analyst", "portfolio analyst", "underwriting analyst"],
@@ -200,6 +204,7 @@ PRIMARY_QUERIES_HE = {
                                  "אנליסט ציות", "אנליסט הונאות", "תפעול עסקי"],
     "🧩 Product Management":    ["מנהל מוצר"],
     "🚀 Product & Strategy":    ["אנליסט צמיחה", "אנליסט מוצר"],
+    "🎓 Student & Entry-Level": ["משרת סטודנט", "סטודנט להנדסת תעשייה", "סטודנטית", "התמחות", "ג'וניור"],
     "🏷️ Data Quality & AI Ops": ["תיוג נתונים", "איכות נתונים", "אופרציית דאטה", "מומחה נתונים"],
     "🌱 Junior Finance & Investment": ["אנליסט השקעות", "אנליסטית השקעות", "אסוסייט השקעות", "אנליסט פיננסי", "אנליסט מחקר", "אנליסט קרן", "כלכלן", "כלכלנית"],
     "💰 Finance & Investment":  ["כלכלן", "אנליסט פיננסי", "אנליסט השקעות", "אנליסט סיכונים", "אנליסט אשראי"],
@@ -312,6 +317,9 @@ MATCH_KEYWORDS = {
         "product ops", "product coordinator", "product growth", "growth product",
         "product intelligence",
     ],
+    "🎓 Student & Entry-Level": [
+        "student", "internship", "intern", "junior", "graduate program", "entry level", "entry-level",
+    ],
     "🏷️ Data Quality & AI Ops": [
         "data quality", "data annotation", "annotation specialist", "data labeling", "labeling specialist", "ai data",
         "data operations", "dataops", "ai operations", "ai trainer", "llm evaluation", "model evaluation",
@@ -409,6 +417,7 @@ MATCH_KEYWORDS_HE = {
     "🚀 Product & Strategy": [
         "אנליסט צמיחה", "אנליסט מוצר", "אנליסט קמפיינים",
     ],
+    "🎓 Student & Entry-Level": ["סטודנט", "סטודנטית", "התמחות", "ג'וניור", "בוגר"],
     "🏷️ Data Quality & AI Ops": ["תיוג נתונים", "מתייג", "מתייגת", "איכות נתונים", "אנליסט איכות", "מומחה נתונים", "אופרציית דאטה"],
     "🌱 Junior Finance & Investment": [
         "אנליסט השקעות", "אנליסטית השקעות", "אנליסט פיננסי", "אסוסייט", "אנליסט מחקר", "אנליסט אשראי", "אנליסט קרן", "אנליסט הון סיכון", "כלכלן", "כלכלנית", "economist",
@@ -446,6 +455,10 @@ MATCH_KEYWORDS_HE = {
 # candidate doesn't have. These terms veto a match for their category even
 # though the base keyword is present.
 CATEGORY_EXCLUDE_KEYWORDS = {
+    "🎓 Student & Entry-Level": [
+        "software", "developer", "devops", "qa ", "nurse", "teacher", "driver", "cashier", "sales rep", "electrician",
+        "מפתח", "קופאי", "מוכר", "נהג", "אחות", "מורה", "חשמלאי",
+    ],
     "🌱 Junior Finance & Investment": [
         # juniors only: no seniority, management or non-investment finance
         "senior", "sr.", "sr ", "director", "head of", "vp ", "vice president", "principal", "lead", "manager",

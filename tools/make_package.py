@@ -32,7 +32,8 @@ def _add_text(z: zipfile.ZipFile, name: str, text: str, crlf: bool = False, bom:
 def build(profile_path: str, out_path: str) -> None:
     profile = json.load(open(profile_path, encoding="utf-8"))
     import config
-    settings = {"categories": list(config.ROLE_CATEGORIES), "exp_level": "All Levels",
+    ui = profile.get("ui_defaults") or {}
+    settings = {"categories": ui.get("categories") or list(config.ROLE_CATEGORIES), "exp_level": "All Levels",
                 "sources": None, "custom_role": ""}
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as z:

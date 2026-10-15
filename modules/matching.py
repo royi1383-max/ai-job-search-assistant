@@ -39,6 +39,26 @@ _DATAQ = [
 _DATAQ_BG = re.compile(r"annotat|labell?ing|data quality|ml data|תיוג|מתייג|trust (&|and) safety", re.I)
 
 
+_PROFILE_RE: dict = {}
+
+
+def _ui(profile, key, default=None):
+    return ((profile or {}).get("ui_defaults") or {}).get(key, default)
+
+
+def _profile_re(profile, key):
+    """Compiled union of the profile's own title patterns (ui_defaults[key]), or None."""
+    pats = tuple(_ui(profile, key) or ())
+    if not pats:
+        return None
+    if pats not in _PROFILE_RE:
+        _PROFILE_RE[pats] = re.compile("|".join(f"(?:{p})" for p in pats), re.I)
+    return _PROFILE_RE[pats]
+
+
+_PROFILE_HIT = "matches the roles you target"
+
+
 def _dataq_background(profile) -> bool:
     if not profile:
         return False
@@ -76,6 +96,16 @@ def role_fit(title: str, profile: dict | None = None) -> tuple[float, str, bool]
     t = title.lower()
     if _any(_FINANCE, t):
         return 0.25, "role is in finance/investments, which usually asks for a finance degree", True
+    core = _profile_re(profile, "core_patterns")
+    if core and core.search(t):
+        ex = _profile_re(profile, "core_exclude")
+        if not (ex and ex.search(t)):
+            return 0.95, _PROFILE_HIT, False
+    if (_ui(profile, "student") and re.search(r"student|intern|סטודנט|התמחות", t)
+            and not re.search(r"engineer|developer|devops|software|מפתח|מהנדס תוכנה", t) and not _TECH_OPS.search(t)):
+        ex = _profile_re(profile, "core_exclude")
+        if not (ex and ex.search(t)):
+            return 0.6, "student position: a way in, even outside your main roles", False
     if _any(_DATAQ, t) and not _any(_NOT_ANALYTICS[:1] + [r"engineer", r"developer", r"devops"], t):
         if _dataq_background(profile):
             return 0.9, "data quality / annotation / AI-data role, matches your background", False
@@ -119,9 +149,20 @@ _LEVELS = [
 ]
 
 
-def seniority_fit(title: str, desc: str, candidate_years: float) -> tuple[float, str]:
+_ENTRY_TITLE = re.compile(r"intern|student|junior|\bjr\b|entry|graduate|associate|coordinator|סטודנט|התמחות|ג'ונ|בוגר|רכז", re.I)
+
+
+_STUDENT_SENIOR = re.compile(r"\b(senior|sr\.?|lead|principal|head|director|vp)\b|בכיר|בכירה|ראש צוות|סמנכ", re.I)
+
+
+def seniority_fit(title: str, desc: str, candidate_years: float, student: bool = False) -> tuple[float, str]:
     t = title.lower()
-    for pat, val, label in _LEVELS:
+    stage = []
+    if student:
+        stage = [(_STUDENT_SENIOR.pattern, 0.15, "senior role, above your stage")]
+        if _ENTRY_TITLE.search(t) and not _STUDENT_SENIOR.search(t):
+            stage = [(_ENTRY_TITLE.pattern, 1.0, "student / entry-level role, fits your stage")]
+    for pat, val, label in stage + _LEVELS:
         if re.search(pat, t, re.I):
             title_val, title_reason = val, label
             break
@@ -139,7 +180,7 @@ def seniority_fit(title: str, desc: str, candidate_years: float) -> tuple[float,
         yrs_val = 0.45
     else:
         yrs_val = 0.2
-    return min(yrs_val, title_val if title_val < 0.3 else 1.0), f"asks for {yrs}+ years (you have ~{candidate_years:g})"
+    return min(yrs_val, title_val if title_val <= 0.55 else 1.0), f"asks for {yrs}+ years (you have ~{candidate_years:g})"
 
 
 # ── Skills ────────────────────────────────────────────────────────────────────
@@ -401,6 +442,9 @@ _UNKNOWN_SKILLS = 0.5
 
 
 def _candidate_years(profile: dict) -> float:
+    override = _ui(profile, "years")
+    if override is not None:
+        return float(override)
     m = re.search(r"(\d+)\+?\s*years", profile.get("summary", "") or "", re.I)
     return float(m.group(1)) if m else 3.0
 
@@ -411,13 +455,13 @@ def score(job: dict, profile: dict, feedback: dict | None = None) -> dict:
     text = f"{title}\n{desc}"
 
     r_val, r_reason, finance = role_fit(title, profile)
-    if finance and junior_eligible(job):
+    if finance and _ui(profile, "junior_finance", True) and junior_eligible(job):
         r_val = 0.6 if has_junior_marker(title) else 0.45
         r_reason = "entry-level-friendly investment/finance role (you are open to junior finance)"
-    s_val, s_reason = seniority_fit(title, desc, _candidate_years(profile))
+    s_val, s_reason = seniority_fit(title, desc, _candidate_years(profile), bool(_ui(profile, "student")))
     k_val, matched, missing = skills_fit(text, profile)
     mult, flags, positives = red_flags(text, profile, finance)
-    if construction_domain(title, desc):
+    if construction_domain(title, desc) and not _ui(profile, "allow_construction"):
         mult *= 0.45
         flags.append("construction / urban-renewal / real-estate domain (outside your target)")
 
@@ -428,7 +472,7 @@ def score(job: dict, profile: dict, feedback: dict | None = None) -> dict:
         total = min(total, 0.35)
     if any(f.startswith("construction") for f in flags):
         total = min(total, 0.3)
-    if not passes_relevance(job):
+    if r_reason != _PROFILE_HIT and not passes_relevance(job):
         total = min(total, 0.3)
         flags.append("no clear link to your degree/experience and not entry-level")
     if s_val <= 0.2:
