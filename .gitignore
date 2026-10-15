@@ -39,3 +39,7 @@ data/discovered_boards.json
 data/job_first_seen.json
 *.tmp
 data/browser_profile/
+
+# Other people's profiles and generated boards
+data/profiles/
+dist/

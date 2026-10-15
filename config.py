@@ -103,6 +103,11 @@ ROLE_CATEGORIES = {
         # Added 2026-09: Associate/Specialist variants
         "Product Associate", "Growth Associate",
     ],
+    "🏷️ Data Quality & AI Ops": [
+        "Data Quality Analyst", "Data Annotation Specialist", "Data Labeling Specialist", "AI Data Specialist",
+        "Data Operations Analyst", "Data Operations Specialist", "AI Operations Specialist", "LLM Evaluation Specialist",
+        "AI Trainer", "Trust & Safety Analyst", "Content Quality Analyst", "Data Curation Specialist",
+    ],
     "🌱 Junior Finance & Investment": [
         "Junior Investment Analyst", "Investment Associate", "Investment Analyst", "Junior Financial Analyst",
         "Research Analyst", "Venture Capital Analyst", "Private Equity Analyst", "Fund Analyst",
@@ -165,6 +170,7 @@ PRIMARY_QUERIES = {
     "🧩 Product Management":    ["product manager", "associate product manager", "data product manager",
                                  "junior product manager", "product owner"],
     "🚀 Product & Strategy":    ["product analyst", "product operations", "monetization analyst"],
+    "🏷️ Data Quality & AI Ops": ["data quality", "data annotation", "data labeling", "data operations", "ai operations", "trust and safety", "ai trainer"],
     "🌱 Junior Finance & Investment": ["investment analyst", "investment associate", "junior financial analyst", "venture capital analyst", "private equity analyst", "research analyst", "fund analyst", "finance associate"],
     "💰 Finance & Investment":  ["investment analyst", "financial analyst", "portfolio analyst", "underwriting analyst"],
     "📅 Project Management":    ["project manager", "program manager", "implementation manager",
@@ -194,6 +200,7 @@ PRIMARY_QUERIES_HE = {
                                  "אנליסט ציות", "אנליסט הונאות", "תפעול עסקי"],
     "🧩 Product Management":    ["מנהל מוצר"],
     "🚀 Product & Strategy":    ["אנליסט צמיחה", "אנליסט מוצר"],
+    "🏷️ Data Quality & AI Ops": ["תיוג נתונים", "איכות נתונים", "אופרציית דאטה", "מומחה נתונים"],
     "🌱 Junior Finance & Investment": ["אנליסט השקעות", "אנליסטית השקעות", "אסוסייט השקעות", "אנליסט פיננסי", "אנליסט מחקר", "אנליסט קרן", "כלכלן", "כלכלנית"],
     "💰 Finance & Investment":  ["כלכלן", "אנליסט פיננסי", "אנליסט השקעות", "אנליסט סיכונים", "אנליסט אשראי"],
     "📅 Project Management":    ["מנהל פרויקטים", "רכז פרויקטים", "מנהל תוכנית"],
@@ -305,6 +312,11 @@ MATCH_KEYWORDS = {
         "product ops", "product coordinator", "product growth", "growth product",
         "product intelligence",
     ],
+    "🏷️ Data Quality & AI Ops": [
+        "data quality", "data annotation", "annotation specialist", "data labeling", "labeling specialist", "ai data",
+        "data operations", "dataops", "ai operations", "ai trainer", "llm evaluation", "model evaluation",
+        "trust & safety", "trust and safety", "content quality", "data curation", "ml data",
+    ],
     "🌱 Junior Finance & Investment": [
         "investment analyst", "investment associate", "financial analyst", "finance analyst", "research analyst",
         "fund analyst", "venture capital analyst", "vc analyst", "private equity analyst", "pe analyst",
@@ -397,6 +409,7 @@ MATCH_KEYWORDS_HE = {
     "🚀 Product & Strategy": [
         "אנליסט צמיחה", "אנליסט מוצר", "אנליסט קמפיינים",
     ],
+    "🏷️ Data Quality & AI Ops": ["תיוג נתונים", "מתייג", "מתייגת", "איכות נתונים", "אנליסט איכות", "מומחה נתונים", "אופרציית דאטה"],
     "🌱 Junior Finance & Investment": [
         "אנליסט השקעות", "אנליסטית השקעות", "אנליסט פיננסי", "אסוסייט", "אנליסט מחקר", "אנליסט אשראי", "אנליסט קרן", "אנליסט הון סיכון", "כלכלן", "כלכלנית", "economist",
     ],

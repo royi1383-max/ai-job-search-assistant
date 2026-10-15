@@ -30,6 +30,22 @@ _ADJACENT = [
     r"process (analyst|improvement)", r"industrial engineer", r"מהנדס(ת)? תעשייה", r"ניתוח (נתונים|עסקי)",
     r"אנליסט(ית)? (תפעול|תמחור|אסטרטגי)", r"אנליסט", r"מנהל(ת)? מוצר", r"בקרת? תפעול",
 ]
+# data quality / annotation / AI-data operations: a fit only when the candidate's own background has it
+_DATAQ = [
+    r"data (quality|annotation|labell?ing|curation|operations)", r"(annotation|labell?ing) (specialist|analyst|lead|qa)",
+    r"ai (data|operations|trainer|quality)", r"(llm|model) evaluat", r"trust (&|and) safety", r"content quality",
+    r"ml data", r"dataops", r"תיוג", r"מתייג", r"איכות נתונים", r"אנליסט(ית)? איכות",
+]
+_DATAQ_BG = re.compile(r"annotat|labell?ing|data quality|ml data|תיוג|מתייג|trust (&|and) safety", re.I)
+
+
+def _dataq_background(profile) -> bool:
+    if not profile:
+        return False
+    blob = " ".join(str(profile.get(k, "")) for k in ("summary", "experience_text", "target_roles", "skills"))
+    return bool(_DATAQ_BG.search(blob))
+
+
 _FINANCE = [
     r"finance (analyst|associate)", r"corporate finance", r"investment", r"equity", r"venture capital", r"research analyst",
     r"fund (analyst|associate)", r"financial analyst", r"fp&a", r"equity (research|analyst)", r"credit (analyst|risk)", r"investment (analyst|associate)",
@@ -55,11 +71,15 @@ _TECH_OPS = re.compile(
     r"|\b(flight|aviation|airline|airport|pilot|drone|people|hr|human resources|recruit(er|ing|ment)?|receptionist|office|facilit(y|ies)|bookkeep(er|ing)|payroll|customer (support|success|service)|call center|support|production|manufactur(e|ing)|restaurant|hotel|driver|courier|kitchen|clinic(al)?|nurse|teacher)|פיילוט|טיסות|תעופה|משאבי אנוש|קבלה|פקידה|חשבות שכר|הנהלת חשבונות|שירות לקוחות|תמיכה|ייצור|מסעדה|מלון|נהג|שליח", re.I)
 
 
-def role_fit(title: str) -> tuple[float, str, bool]:
+def role_fit(title: str, profile: dict | None = None) -> tuple[float, str, bool]:
     """-> (0..1, reason, finance_family)"""
     t = title.lower()
     if _any(_FINANCE, t):
         return 0.25, "role is in finance/investments, which usually asks for a finance degree", True
+    if _any(_DATAQ, t) and not _any(_NOT_ANALYTICS[:1] + [r"engineer", r"developer", r"devops"], t):
+        if _dataq_background(profile):
+            return 0.9, "data quality / annotation / AI-data role, matches your background", False
+        return 0.5, "data-quality or AI-data role, adjacent to your target roles", False
     if _any(_CORE, t):
         return 1.0, "core analyst role (business / data / product / BI)", False
     if _any(_ADJACENT, t):
@@ -314,6 +334,8 @@ def relevance_tier(title: str) -> str:
         return "core"
     if _any(_FINANCE, t) or _ECONOMIST.search(t):
         return "finance"
+    if _any(_DATAQ, t) and not _TECH_OPS.search(t) and not re.search(r"engineer|developer|devops", t):
+        return "related"
     if _any(_RELATED, t) and not _TECH_OPS.search(t):
         return "related"
     return "stretch"
@@ -388,7 +410,7 @@ def score(job: dict, profile: dict, feedback: dict | None = None) -> dict:
     desc = job.get("description", "") or ""
     text = f"{title}\n{desc}"
 
-    r_val, r_reason, finance = role_fit(title)
+    r_val, r_reason, finance = role_fit(title, profile)
     if finance and junior_eligible(job):
         r_val = 0.6 if has_junior_marker(title) else 0.45
         r_reason = "entry-level-friendly investment/finance role (you are open to junior finance)"

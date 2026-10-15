@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>לוח משרות</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#fff; --ink:#1b2430; --muted:#5f6b7a; --line:#e3e7ec;
+  --accent:#2457d6; --accent-ink:#fff; --good:#1c8a4d; --warn:#b7791f; --low:#8a94a3;
+  --new:#d6336c; --chip:#eef1f6; --chip-on:#dfe8ff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161c; --card:#1b212a; --ink:#e8ecf2; --muted:#9aa5b4; --line:#2a323d;
+    --accent:#6c92ff; --accent-ink:#0d1220; --good:#4cc37f; --warn:#e0a94a; --low:#7c8797;
+    --new:#ff6b9b; --chip:#242c37; --chip-on:#2b3b61;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161c; --card:#1b212a; --ink:#e8ecf2; --muted:#9aa5b4; --line:#2a323d;
+  --accent:#6c92ff; --accent-ink:#0d1220; --good:#4cc37f; --warn:#e0a94a; --low:#7c8797;
+  --new:#ff6b9b; --chip:#242c37; --chip-on:#2b3b61;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 48px}
+header{padding:22px 0 10px}
+h1{margin:0;font-size:22px}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+input[type=search],select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:36px}
+input[type=search]{flex:1 1 220px}
+label.tg{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;font-family:inherit}
+.chip.on{background:var(--chip-on);border-color:var(--accent)}
+.chip small{color:var(--muted);margin-inline-start:4px}
+.lbl{font-size:12px;color:var(--muted);margin-inline-end:2px}
+.count{font-size:13px;color:var(--muted);padding:10px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0;display:grid;grid-template-columns:1fr auto;gap:6px 14px}
+.card.hidden-job{opacity:.5}
+.t{font-weight:650;font-size:16px;margin:0}
+.t a{color:var(--ink);text-decoration:none}
+.t a:hover{color:var(--accent);text-decoration:underline}
+.meta{color:var(--muted);font-size:13px}
+.badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.b{font-size:12px;border-radius:6px;padding:1px 7px;background:var(--chip);color:var(--muted)}
+.b.new{background:var(--new);color:#fff;font-weight:600}
+.b.j{background:var(--chip-on);color:var(--ink)}
+.score{text-align:center;min-width:64px}
+.score .n{font-size:22px;font-weight:700;line-height:1}
+.score .l{font-size:11px;color:var(--muted)}
+.s-good{color:var(--good)} .s-warn{color:var(--warn)} .s-low{color:var(--low)}
+.desc{grid-column:1/-1;color:var(--muted);font-size:13px;margin:2px 0 0}
+details{grid-column:1/-1;font-size:13px}
+summary{cursor:pointer;color:var(--accent)}
+details ul{margin:6px 0 0;padding-inline-start:18px;color:var(--muted)}
+details li.flag{color:var(--warn)} details li.pos{color:var(--good)}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.on{background:var(--chip-on);border-color:var(--accent)}
+.more{display:block;margin:16px auto;padding:9px 22px}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+@media (max-width:560px){ .card{grid-template-columns:1fr} .score{text-align:start;display:flex;gap:8px;align-items:baseline} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+    <div class="sub" id="sub"></div>
+  </header>
+  <div class="bar">
+    <div class="row">
+      <input type="search" id="q" placeholder="חיפוש חופשי: תפקיד, חברה, עיר…">
+      <select id="sort">
+        <option value="match">מיון: אחוז התאמה</option>
+        <option value="fresh">מיון: נראתה לראשונה (חדש ראשון)</option>
+        <option value="posted">מיון: תאריך פרסום</option>
+        <option value="company">מיון: שם חברה</option>
+      </select>
+      <select id="years">
+        <option value="">ניסיון נדרש: הכל</option>
+        <option value="1">עד שנה</option><option value="2">עד 2 שנים</option>
+        <option value="3">עד 3 שנים</option><option value="4">עד 4 שנים</option>
+      </select>
+      <select id="posted">
+        <option value="">תאריך פרסום: הכל</option>
+        <option value="1">24 שעות</option><option value="3">3 ימים</option>
+        <option value="7">שבוע</option><option value="30">חודש</option>
+      </select>
+      <select id="seen">
+        <option value="">נראתה לראשונה: הכל</option>
+        <option value="0">היום</option><option value="2">עד 3 ימים</option><option value="6">עד 7 ימים</option>
+      </select>
+    </div>
+    <div class="row"><span class="lbl">התאמה:</span><div class="chips" id="tiers"></div>
+      <span class="lbl">סוג אתר:</span><div class="chips" id="sites"></div></div>
+    <div class="row"><span class="lbl">מקור:</span><div class="chips" id="sources"></div></div>
+    <div class="row">
+      <label class="tg"><input type="checkbox" id="onlyNew"> רק חדשות מאז הביקור הקודם</label>
+      <label class="tg"><input type="checkbox" id="onlyJunior"> רק עם סימון ג׳וניור / התחלתי</label>
+      <label class="tg"><input type="checkbox" id="onlySaved"> רק ששמרתי ⭐</label>
+      <label class="tg"><input type="checkbox" id="showHidden"> הצג גם משרות שהסתרתי</label>
+      <label class="tg"><input type="checkbox" id="hideAnon"> הסתר חברות חסויות</label>
+      <label class="tg">התאמה מינימלית <input type="range" id="minScore" min="0" max="90" step="5" value="0"> <b id="minScoreV">0%</b></label>
+    </div>
+  </div>
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+  <button class="btn more" id="more" hidden>הצג עוד</button>
+  <div class="hint" id="foot"></div>
+</div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function(){
+const D = JSON.parse(document.getElementById('data').textContent);
+const META = D.meta, JOBS = D.jobs;
+const NS = 'jobboard:' + META.id + ':';
+const ld = (k, d) => { try { const v = localStorage.getItem(NS + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const sv = (k, v) => { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TIER = {core: 'ליבה', related: 'קרוב', finance: 'פיננסי', stretch: 'רחב'};
+const SITE = {company: 'אתר החברה', il_board: 'לוח ישראלי', network: 'רשת מקצועית', other: 'אחר'};
+const DAY = 86400000;
+
+$('title').textContent = META.title;
+$('sub').textContent = 'עודכן ' + META.generated + ' · ' + JOBS.length + ' משרות · ' + META.note;
+document.title = META.title;
+
+// marks (saved / hidden / liked) and "new since last visit"
+let marks = ld('marks', {});
+let seen = ld('seen', null);
+const now = Date.now();
+const ids = JOBS.map(j => j.id);
+const first = seen === null;
+if (first) seen = {ids: [], visit_ts: 0, new: []};
+const prev = new Set(seen.ids);
+const sameVisit = seen.visit_ts && (now - seen.visit_ts) < 30 * 60 * 1000;
+const fresh = first ? [] : ids.filter(i => !prev.has(i));
+const newSet = new Set(sameVisit ? seen.new.concat(fresh) : fresh);
+sv('seen', {ids: Array.from(new Set(Array.from(prev).concat(ids))).slice(-8000), visit_ts: now, new: Array.from(newSet)});
+
+const daysAgo = iso => {
+  if (!iso) return null;
+  const t = Date.parse(iso + (iso.length === 10 ? 'T00:00:00' : ''));
+  if (isNaN(t)) return null;
+  return Math.floor((now - t) / DAY);
+};
+
+// filter state
+const S = ld('state', {});
+const sel = {tiers: new Set(S.tiers || []), sites: new Set(S.sites || []), sources: new Set(S.sources || [])};
+const counts = (key) => { const m = {}; JOBS.forEach(j => { m[j[key]] = (m[j[key]] || 0) + 1; }); return m; };
+function chipGroup(el, key, labels, set) {
+  const c = counts(key);
+  el.innerHTML = '';
+  Object.keys(c).sort((a, b) => c[b] - c[a]).forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (set.has(k) ? ' on' : '');
+    b.innerHTML = esc(labels[k] || k) + '<small>' + c[k] + '</small>';
+    b.onclick = () => { set.has(k) ? set.delete(k) : set.add(k); b.classList.toggle('on'); page = 1; persist(); render(); };
+    el.appendChild(b);
+  });
+}
+chipGroup($('tiers'), 'tier', TIER, sel.tiers);
+chipGroup($('sites'), 'site', SITE, sel.sites);
+chipGroup($('sources'), 'source', {}, sel.sources);
+
+const ctl = {q: $('q'), sort: $('sort'), years: $('years'), posted: $('posted'), seen: $('seen'),
+  onlyNew: $('onlyNew'), onlyJunior: $('onlyJunior'), onlySaved: $('onlySaved'),
+  showHidden: $('showHidden'), hideAnon: $('hideAnon'), minScore: $('minScore')};
+Object.keys(ctl).forEach(k => {
+  const el = ctl[k], v = S[k];
+  if (v !== undefined) { if (el.type === 'checkbox') el.checked = !!v; else el.value = v; }
+  el.addEventListener('input', () => { page = 1; persist(); render(); });
+});
+function persist() {
+  const o = {tiers: Array.from(sel.tiers), sites: Array.from(sel.sites), sources: Array.from(sel.sources)};
+  Object.keys(ctl).forEach(k => { o[k] = ctl[k].type === 'checkbox' ? ctl[k].checked : ctl[k].value; });
+  sv('state', o);
+}
+
+let page = 1; const PER = 60;
+function matches(j) {
+  const m = marks[j.id];
+  if (m === 'hide' && !ctl.showHidden.checked) return false;
+  if (ctl.onlySaved.checked && m !== 'save') return false;
+  if (ctl.onlyNew.checked && !newSet.has(j.id)) return false;
+  if (ctl.onlyJunior.checked && !j.junior) return false;
+  if (ctl.hideAnon.checked && j.anon) return false;
+  if (sel.tiers.size && !sel.tiers.has(j.tier)) return false;
+  if (sel.sites.size && !sel.sites.has(j.site)) return false;
+  if (sel.sources.size && !sel.sources.has(j.source)) return false;
+  if (j.score * 100 < +ctl.minScore.value) return false;
+  const y = ctl.years.value;
+  if (y && j.years != null && j.years > +y) return false;
+  const p = ctl.posted.value;
+  if (p) { const d = daysAgo(j.date); if (d == null || d > +p) return false; }
+  const s = ctl.seen.value;
+  if (s !== '') { const d = daysAgo(j.first_seen); if (d == null || d > +s) return false; }
+  const q = ctl.q.value.trim().toLowerCase();
+  if (q) { const hay = (j.title + ' ' + j.company + ' ' + j.location + ' ' + j.source).toLowerCase(); if (!q.split(/\s+/).every(w => hay.includes(w))) return false; }
+  return true;
+}
+const sorters = {
+  match: (a, b) => b.score - a.score || (b.first_seen || '').localeCompare(a.first_seen || ''),
+  fresh: (a, b) => (b.first_seen || '').localeCompare(a.first_seen || '') || b.score - a.score,
+  posted: (a, b) => (b.date || '').localeCompare(a.date || '') || b.score - a.score,
+  company: (a, b) => a.company.localeCompare(b.company, 'he') || b.score - a.score,
+};
+function card(j) {
+  const m = marks[j.id], pct = Math.round(j.score * 100);
+  const cls = pct >= 75 ? 's-good' : pct >= 50 ? 's-warn' : 's-low';
+  const posted = daysAgo(j.date);
+  const badges = [];
+  if (newSet.has(j.id)) badges.push('<span class="b new">חדש</span>');
+  badges.push('<span class="b j">' + esc(TIER[j.tier] || j.tier) + '</span>');
+  badges.push('<span class="b">' + esc(j.source) + '</span>');
+  if (j.junior) badges.push('<span class="b j">ג׳וניור / התחלתי</span>');
+  if (j.years != null) badges.push('<span class="b">' + (j.years === 0 ? 'ללא ניסיון' : 'מבקשים ' + j.years + '+ שנים') + '</span>');
+  if (posted != null) badges.push('<span class="b">' + (posted <= 0 ? 'פורסמה היום' : 'לפני ' + posted + ' ימים') + '</span>');
+  const why = (j.why || []).map(x => '<li>' + esc(x) + '</li>')
+    .concat((j.flags || []).map(x => '<li class="flag">⚠ ' + esc(x) + '</li>'))
+    .concat((j.pos || []).map(x => '<li class="pos">✓ ' + esc(x) + '</li>')).join('');
+  return '<article class="card' + (m === 'hide' ? ' hidden-job' : '') + '">' +
+    '<div><h2 class="t"><a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.title) + '</a></h2>' +
+    '<div class="meta">' + esc(j.company) + (j.location ? ' · ' + esc(j.location) : '') + '</div>' +
+    '<div class="badges">' + badges.join('') + '</div></div>' +
+    '<div class="score"><div class="n ' + cls + '">' + pct + '%</div><div class="l">התאמה</div></div>' +
+    (j.desc ? '<p class="desc">' + esc(j.desc) + '</p>' : '') +
+    (why ? '<details><summary>למה הציון הזה</summary><ul>' + why + '</ul></details>' : '') +
+    '<div class="acts"><a class="btn primary" href="' + esc(j.url) + '" target="_blank" rel="noopener">למשרה ←</a>' +
+    '<button class="btn' + (m === 'save' ? ' on' : '') + '" data-id="' + esc(j.id) + '" data-m="save">⭐ שמור</button>' +
+    '<button class="btn' + (m === 'hide' ? ' on' : '') + '" data-id="' + esc(j.id) + '" data-m="hide">🚫 הסתר</button></div>' +
+    '</article>';
+}
+function render() {
+  $('minScoreV').textContent = ctl.minScore.value + '%';
+  const rows = JOBS.filter(matches).sort(sorters[ctl.sort.value] || sorters.match);
+  const shown = rows.slice(0, page * PER);
+  $('count').textContent = 'מוצגות ' + shown.length + ' מתוך ' + rows.length + ' משרות מתאימות לסינון (סה״כ ' + JOBS.length + ')';
+  $('list').innerHTML = shown.length ? shown.map(card).join('') : '<div class="empty">אין משרות שעונות על הסינון. נסי להסיר מסננים.</div>';
+  $('more').hidden = shown.length >= rows.length;
+}
+$('more').onclick = () => { page++; render(); };
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  const id = b.dataset.id, m = b.dataset.m;
+  if (marks[id] === m) delete marks[id]; else marks[id] = m;
+  sv('marks', marks); render();
+});
+$('foot').textContent = 'הציון מחושב לפי הפרופיל שלך: תפקיד, רמת ותק, כלים ודרישות. הסימונים (⭐ / 🚫) נשמרים בדפדפן הזה בלבד.';
+render();
+})();
+</script>
+</body>
+</html>
