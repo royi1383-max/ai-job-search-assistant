@@ -180,12 +180,13 @@ header [data-testid="stAppDeployButton"] { visibility: hidden; }
 
 # ── Session state defaults ──────────────────────────────────────────────────
 def _init_state():
-    if "lang" not in st.session_state:
-        st.session_state.lang = "en"
-    if "page" not in st.session_state:
-        st.session_state.page = "home"
     if "profile" not in st.session_state:
         st.session_state.profile = _load_profile()
+    ui = st.session_state.profile.get("ui_defaults") or {}      # per-profile start page / language
+    if "lang" not in st.session_state:
+        st.session_state.lang = ui.get("lang", "en")
+    if "page" not in st.session_state:
+        st.session_state.page = ui.get("home_page", "home")
     if "applications" not in st.session_state:
         st.session_state.applications = _load_applications()
     if "selected_job" not in st.session_state:
@@ -215,6 +216,7 @@ def render_sidebar():
         lang = st.radio("Language / שפה", ["en", "he"],
                         format_func=lambda x: "English" if x == "en" else "עברית",
                         horizontal=True,
+                        index=["en", "he"].index(st.session_state.lang),
                         label_visibility="collapsed")
         if lang != st.session_state.lang:
             st.session_state.lang = lang

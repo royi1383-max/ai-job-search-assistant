@@ -1904,6 +1904,16 @@ _MAX_YEARS_OPTIONS = [(None, "הכל", "Any"), (2, "עד 2 שנים", "Up to 2 y
 _DEFAULT_MAX_YEARS_IDX = 3   # up to 4 years
 
 
+def _profile_ui(key: str, default):
+    """Per-profile UI defaults: profile.json may carry {"ui_defaults": {...}}."""
+    try:
+        from config import PROFILE_PATH
+        with open(PROFILE_PATH, encoding="utf-8") as f:
+            return (json.load(f).get("ui_defaults") or {}).get(key, default)
+    except Exception:
+        return default
+
+
 def _job_years(job: dict):
     """Years of experience the posting asks for: the source's structured value if
     it has one, else parsed from the description; None when it does not say."""
@@ -1956,10 +1966,10 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
         hide_anon = r3[1].checkbox(L("הסתר משרות חסויות (בלי שם חברה)", "Hide confidential (no company name)"),
                                    value=False, key="rf_anon")
         yrs_i = r3[3].selectbox(L("ניסיון נדרש", "Required experience"), range(len(_MAX_YEARS_OPTIONS)),
-                                index=_DEFAULT_MAX_YEARS_IDX, key="rf_maxyrs",
+                                index=_profile_ui("max_years_idx", _DEFAULT_MAX_YEARS_IDX), key="rf_maxyrs",
                                 format_func=lambda i: _MAX_YEARS_OPTIONS[i][1 if he else 2])
         strict_rel = st.columns(1)[0].checkbox(L("הסתר משרות שלא קשורות לרקע שלי (אלא אם ג'וניור)", "Hide roles unrelated to my background (unless entry-level)"),
-                                    value=True, key="rf_relevance")
+                                    value=_profile_ui("strict_relevance", True), key="rf_relevance")
         only_new = r3[0].checkbox(L("רק חדשות מאז הביקור האחרון", "Only new since last visit"), value=False, key="rf_onlynew")
         show_hidden = r3[2].checkbox(L("הצג שסימנתי כלא רלוונטי", "Show ones I rejected"), value=False, key="rf_showhidden")
         r3[2].button(L("איפוס", "Reset"), on_click=_reset_result_filters, key="rf_reset_btn")
@@ -2030,7 +2040,7 @@ def _render_jobs(lang: str):
         selected_categories = st.multiselect(
             cat_label,
             list(ROLE_CATEGORIES.keys()),
-            default=["📊 Data & Analytics", "💼 Business & Operations", "🧭 Consulting", JUNIOR_FINANCE],
+            default=[c for c in _profile_ui("categories", ["📊 Data & Analytics", "💼 Business & Operations", "🧭 Consulting", JUNIOR_FINANCE]) if c in ROLE_CATEGORIES],
             label_visibility="collapsed",
             placeholder="בחר תחומים..." if lang == "he" else "Select categories...",
         )
@@ -2040,7 +2050,7 @@ def _render_jobs(lang: str):
         exp_level = st.selectbox(
             "ניסיון" if lang == "he" else "Experience",
             exp_levels,
-            index=exp_levels.index("Mid (2-5 שנים)"),
+            index=exp_levels.index(_profile_ui("exp_level", "Mid (2-5 שנים)")),
             label_visibility="collapsed",
         )
 
@@ -2116,7 +2126,13 @@ def _render_jobs(lang: str):
         j["_new"] = j["id"] in new_ids
 
     if not jobs:
-        st.info("לא נמצאו משרות — לחץ חפש." if lang == "he" else "No results yet — click Search.")
+        if auto_refresh.is_running():
+            st.info("🔄 החיפוש הראשון רץ ברקע (כ-5 דקות). הדף יתרענן לבד ויציג את המשרות." if lang == "he"
+                    else "🔄 The first search is running in the background (about 5 minutes). This page reloads itself.")
+            import streamlit.components.v1 as components
+            components.html("<script>setTimeout(function(){window.parent.location.reload();},20000);</script>", height=0)
+        else:
+            st.info("לא נמצאו משרות — לחץ חפש." if lang == "he" else "No results yet — click Search.")
         return
 
     ts = st.session_state.get("results_ts")

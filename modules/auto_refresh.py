@@ -18,6 +18,7 @@ from config import DATA_DIR, PROFILE_PATH
 SETTINGS_PATH = os.path.join(DATA_DIR, "search_settings.json")
 RESULTS_PATH = os.path.join(DATA_DIR, "last_results.json")
 SEEN_PATH = os.path.join(DATA_DIR, "seen_job_ids.json")
+RUNNING_FLAG = os.path.join(DATA_DIR, "refresh_running.flag")
 
 REFRESH_EVERY_H = 6
 STARTUP_DELAY_S = 90
@@ -97,11 +98,21 @@ def mark_new(job_ids: list[str]) -> set[str]:
     return new
 
 
+def is_running() -> bool:
+    """A refresh is in progress (flag younger than 40 minutes, so a crash cannot leave it stuck)."""
+    try:
+        return time.time() - os.path.getmtime(RUNNING_FLAG) < 40 * 60
+    except OSError:
+        return False
+
+
 def refresh_now() -> int:
     """Run the saved search and store the result. Returns the number of jobs."""
     if not _run_lock.acquire(blocking=False):
         return 0
     try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        open(RUNNING_FLAG, "w").close()
         from modules import job_search as js
         s = load_settings()
         profile = _read(PROFILE_PATH, {})
@@ -114,6 +125,10 @@ def refresh_now() -> int:
         save_results(jobs, auto=True)
         return len(jobs)
     finally:
+        try:
+            os.remove(RUNNING_FLAG)
+        except OSError:
+            pass
         _run_lock.release()
 
 
@@ -132,5 +147,7 @@ def _loop():
 @st.cache_resource
 def start() -> bool:
     """Start the refresh thread once per server process."""
+    if os.environ.get("JOBAI_EXTERNAL_REFRESH"):       # the launcher process refreshes instead
+        return False
     threading.Thread(target=_loop, name="job-auto-refresh", daemon=True).start()
     return True
