@@ -264,7 +264,7 @@ def _cross_source_dedup(jobs: list[dict]) -> list[dict]:
             groups[target].extend(groups.pop(key))
 
     def rank(j: dict):
-        prior = first_seen_store.get(str(j.get("id", "")))
+        prior = first_seen_store.get(str(j.get("id", ""))) or first_seen_store.get(_content_key(j))
         if prior:
             return (0, prior)
         return (1, _SOURCE_PRIORITY.get(j.get("source", ""), 99))
@@ -277,16 +277,30 @@ def _cross_source_dedup(jobs: list[dict]) -> list[dict]:
     return [j for j in jobs if id(j) in keep]
 
 
+def _content_key(job: dict) -> str:
+    """Identity of a listing by what it is (company + title, or title + city when anonymous),
+    not by the source's id. Boards that re-post the same role under a new id every few days
+    (HireMe recruiters especially) would otherwise look brand new each time."""
+    return "ck_" + _stable_hash("|".join(_job_dedup_key(job)))
+
+
 def _tag_first_seen(jobs: list[dict]) -> list[dict]:
+    """first_seen = the earliest date we saw this id OR this same company+title under any id."""
     seen = _load_first_seen()
     today = datetime.now().strftime("%Y-%m-%d")
     changed = False
     for j in jobs:
         jid = str(j.get("id", ""))
+        ck = _content_key(j)
+        day = seen.get(jid) or seen.get(ck) or today
         if jid not in seen:
-            seen[jid] = today
+            seen[jid] = day
             changed = True
-        j["first_seen"] = seen[jid]
+        if ck not in seen:
+            seen[ck] = day
+            changed = True
+        j["first_seen"] = day
+        j["ckey"] = ck
     if changed:
         _save_first_seen(seen)
     return jobs
@@ -1591,15 +1605,21 @@ def _load_feedback() -> dict:
         return {}
 
 
-def mark_job(job: dict, label: str | None) -> None:
-    """label: "irrelevant", "relevant", or None to clear."""
+def mark_job(job: dict, label: str | None, reason: str | None = None) -> None:
+    """label: "irrelevant", "relevant", or None to clear. reason: one of matching.REASONS
+    (only for "irrelevant"); it decides what the score learns from the report."""
     data = _load_feedback()
     key = _feedback_key(job)
     if label is None:
         data.pop(key, None)
     else:
+        yrs = job.get("years_required")
+        if not isinstance(yrs, (int, float)):
+            yrs = matching.years_required(job.get("description", "") or "")
         data[key] = {"label": label, "title": job.get("title", ""), "company": job.get("company", ""),
                      "ts": datetime.now().strftime("%Y-%m-%d")}
+        if label == "irrelevant" and reason:
+            data[key].update(reason=reason, location=_clean_location(job.get("location", "")), years=yrs)
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(_FEEDBACK_PATH, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
@@ -1736,8 +1756,8 @@ def _render_match_breakdown(job: dict, profile: dict, lang: str) -> None:
         st.caption(L("ביטחון בציון: ", "Score confidence: ") + _CONFIDENCE_LABEL[info["confidence"]][0 if he else 1])
 
 
-def _set_mark(job: dict, label, profile: dict) -> None:
-    mark_job(job, label)
+def _set_mark(job: dict, label, profile: dict, reason: str | None = None) -> None:
+    mark_job(job, label, reason)
     for j in st.session_state.get("job_results", []):
         j["match"] = score_job(j, profile)
     st.rerun()
@@ -1845,9 +1865,21 @@ def render_job_card(job: dict, lang: str, key_prefix: str = "") -> None:
                          help="מתאים לי — ילמד את הציון" if lang == "he" else "Relevant — teaches the score"):
                 _set_mark(job, None if label == "relevant" else "relevant", profile)
         with c6:
-            if st.button("🚫" if label != "irrelevant" else "↩ 🚫", key=f"{key_prefix}bad_{uid}",
-                         help="לא רלוונטי — יוסתר וילמד את הציון" if lang == "he" else "Not relevant — hides it and teaches the score"):
-                _set_mark(job, None if label == "irrelevant" else "irrelevant", profile)
+            if label == "irrelevant":
+                if st.button("↩ 🚫", key=f"{key_prefix}bad_{uid}",
+                             help="בטל סימון" if lang == "he" else "Undo"):
+                    _set_mark(job, None, profile)
+                rc = (_load_feedback().get(_feedback_key(job)) or {}).get("reason")
+                if rc in matching.REASONS:
+                    st.caption(matching.REASONS[rc][0 if lang == "he" else 1])
+            else:
+                with st.popover("🚫", help="לא רלוונטי — בחר סיבה, המשרה תוסתר והציון ילמד" if lang == "he"
+                                else "Not relevant — pick a reason; hides it and teaches the score"):
+                    st.caption("למה זה לא רלוונטי?" if lang == "he" else "Why isn't it relevant?")
+                    for code, (he_l, en_l) in matching.REASONS.items():
+                        if st.button(he_l if lang == "he" else en_l, key=f"{key_prefix}rs_{code}_{uid}",
+                                     use_container_width=True):
+                            _set_mark(job, "irrelevant", profile, code)
         with c3:
             if job.get("url"):
                 st.link_button(
@@ -1972,6 +2004,8 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
                                     value=_profile_ui("strict_relevance", True), key="rf_relevance")
         only_new = r3[0].checkbox(L("רק חדשות מאז הביקור האחרון", "Only new since last visit"), value=False, key="rf_onlynew")
         show_hidden = r3[2].checkbox(L("הצג שסימנתי כלא רלוונטי", "Show ones I rejected"), value=False, key="rf_showhidden")
+        hide_learned = r3[1].checkbox(L("הסתר משרות דומות למה שדיווחתי", "Hide jobs like ones I reported"),
+                                      value=True, key="rf_learned")
         r3[2].button(L("איפוס", "Reset"), on_click=_reset_result_filters, key="rf_reset_btn")
 
     fs_max, po_max = _FS_OPTIONS[fs_i][0], _POSTED_OPTIONS[po_i][0]
@@ -1979,6 +2013,8 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
     max_years = _MAX_YEARS_OPTIONS[yrs_i][0]
     allowed_by_site = set().union(*(_SITE_TYPES[k][2] for k in sites)) if sites else None
     needle = text.strip().lower()
+    fb_model = _feedback_model() if hide_learned else None
+    n_learned = 0
 
     out = []
     for j in jobs:
@@ -2011,10 +2047,17 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
             continue
         if not show_hidden and (marks.get(_feedback_key(j)) or {}).get("label") == "irrelevant":
             continue
+        if fb_model and fb_model.get("n") and matching.learned_exclusion(j, fb_model):
+            n_learned += 1
+            continue
         if needle and needle not in " ".join(
                 (j.get("title", ""), j.get("company", ""), j.get("location", ""))).lower():
             continue
         out.append(j)
+
+    if n_learned:
+        st.caption(f"🧠 {n_learned} " + L("משרות הוסתרו כי הן דומות למה שדיווחת כלא רלוונטי (ביטול: בטל את הסימון בסינון)",
+                                          "jobs hidden because they resemble ones you reported (untick the filter to see them)"))
 
     key = _SORT_OPTIONS[sort_i][0]
     if key == "posted":
@@ -2106,7 +2149,7 @@ def _render_jobs(lang: str):
             auto_refresh.save_settings(selected_categories, exp_level, sources, custom_role)
             auto_refresh.save_results(jobs, auto=False)
             st.session_state.new_job_ids = (
-                st.session_state.get("new_job_ids", set()) | auto_refresh.mark_new([j["id"] for j in jobs]))
+                st.session_state.get("new_job_ids", set()) | auto_refresh.mark_new([j["id"] for j in jobs], {j["id"]: j.get("ckey") for j in jobs}))
             st.session_state.results_ts = datetime.now().isoformat(timespec="seconds")
             st.session_state.results_auto = False
 
@@ -2118,7 +2161,7 @@ def _render_jobs(lang: str):
             st.session_state.job_results = saved["jobs"]
             st.session_state.results_ts = saved["ts"]
             st.session_state.results_auto = saved.get("auto", False)
-            st.session_state.new_job_ids = auto_refresh.mark_new([j["id"] for j in saved["jobs"]])
+            st.session_state.new_job_ids = auto_refresh.mark_new([j["id"] for j in saved["jobs"]], {j["id"]: j.get("ckey") for j in saved["jobs"]})
 
     jobs = st.session_state.get("job_results", [])
     new_ids = st.session_state.get("new_job_ids", set())

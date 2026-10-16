@@ -289,31 +289,103 @@ def _company_norm(name: str) -> str:
     return re.sub(r"[^\w]", "", (name or "").lower())
 
 
-def build_feedback_model(irrelevant: list[dict], relevant: list[dict]) -> dict:
-    """Turn marked jobs into per-title-word and per-company counts.
+# Closed list of reasons offered when the candidate reports a job as not relevant.
+# code -> (Hebrew label, English label). Each one teaches the score differently.
+REASONS = {
+    "location": ("המיקום לא באמת באזור שלי", "Location isn't really in my area"),
+    "construction": ("בנייה / הנדסת בניין / נדל\"ן, לא ניהול פרויקטים קלאסי", "Construction / civil engineering / real estate, not classic project work"),
+    "activity": ("סוג התפקיד או הפעילות לא מה שחיפשתי", "The kind of work isn't what I'm after"),
+    "too_senior": ("בכיר מדי / דורש יותר מדי ניסיון", "Too senior / asks for too much experience"),
+    "too_junior": ("זוטר מדי", "Too junior"),
+    "field": ("התחום או הענף לא מעניין אותי", "The industry doesn't interest me"),
+    "company": ("לא רוצה את החברה הזו", "I don't want this company"),
+    "other": ("אחר", "Other"),
+}
+_REASON_MIN = {"construction": 2, "activity": 2, "field": 2}   # same-word reports before a title word is penalised
+_REASON_PENALTY = 0.45
+# Reasons that are about the title's topic; the others (location, company, seniority) say
+# nothing about its words and must not teach them.
+_TITLE_REASONS = {None, "", "other", "activity", "construction", "field"}
+# Role words are what the candidate DOES want ("project", "operations"...), so they never
+# become part of what a report teaches; only the domain words around them do.
+_ROLE_WORDS = {
+    "project", "projects", "program", "coordinator", "operations", "operation", "operational", "consultant",
+    "consulting", "specialist", "assistant", "associate", "officer", "executive", "director", "head", "student",
+    "intern", "internship", "pmo", "office", "services", "פרויקטים", "פרויקט", "רכז", "רכזת", "תפעול", "יועץ",
+    "יועצת", "ייעוץ", "ניהול", "אופרציה", "סטודנט", "סטודנטית", "ארגון", "שיטות",
+}
 
-    irrelevant: jobs the candidate rejected; relevant: jobs marked relevant,
-    saved or applied to. Counts are net (rejections minus 2x endorsements), so
-    one endorsement cancels a couple of rejections of the same word/company.
+
+def _stem(t: str) -> str:
+    """Crude stem so 'בניין' and 'בנייה', 'construction' and 'constructions' count as one word."""
+    return t[:4] if re.search(r"[֐-׿]", t) else t[:6]
+
+
+def _topic_words(title: str) -> set[str]:
+    return {_stem(t) for t in _tokens(title) - _ROLE_WORDS}
+
+
+def loc_key(location: str) -> str:
+    return re.sub(r"[^\w]+", " ", (location or "").lower()).strip()
+
+
+def build_feedback_model(irrelevant: list[dict], relevant: list[dict]) -> dict:
+    """Turn marked jobs into per-title-word and per-company counts, plus what each
+    reported reason teaches (see REASONS).
+
+    irrelevant: jobs the candidate rejected (optionally with "reason", "location",
+    "years"); relevant: jobs marked relevant, saved or applied to. Counts are net
+    (rejections minus 2x endorsements), so one endorsement cancels a couple of
+    rejections of the same word/company.
     """
     tok: dict[str, int] = {}
     comp: dict[str, int] = {}
     for jobs, w in ((irrelevant, 1), (relevant, -2)):
         for j in jobs:
+            if w > 0 and j.get("reason") not in _TITLE_REASONS:
+                continue
             for t in _tokens(j.get("title", "")):
                 tok[t] = tok.get(t, 0) + w
             c = _company_norm(j.get("company", ""))
             if c:
                 comp[c] = comp.get(c, 0) + w
-    return {"tokens": tok, "companies": comp, "n": len(irrelevant) + len(relevant)}
+    r_tok: dict[str, dict[str, int]] = {}
+    locations: dict[str, int] = {}
+    blocked: set[str] = set()
+    senior_years, junior_n, construction = [], 0, False
+    for j in irrelevant:
+        r = j.get("reason")
+        if r in _REASON_MIN:
+            d = r_tok.setdefault(r, {})
+            for t in _topic_words(j.get("title", "")):
+                d[t] = d.get(t, 0) + 1
+            construction = construction or r == "construction"
+        elif r == "location" and loc_key(j.get("location", "")):
+            k = loc_key(j["location"])
+            locations[k] = locations.get(k, 0) + 1
+        elif r == "company" and _company_norm(j.get("company", "")):
+            blocked.add(_company_norm(j["company"]))
+        elif r == "too_senior" and isinstance(j.get("years"), (int, float)):
+            senior_years.append(j["years"])
+        elif r == "too_junior":
+            junior_n += 1
+    return {"tokens": tok, "companies": comp, "n": len(irrelevant) + len(relevant),
+            "r_tokens": r_tok, "locations": locations, "blocked": blocked, "construction": construction,
+            "min_senior_years": min(senior_years) if senior_years else None, "junior_reports": junior_n}
 
 
-def feedback_adjust(job: dict, model: dict | None) -> tuple[float, list[str]]:
-    """-> (multiplier, notes) from what the candidate marked before."""
+def _feedback(job: dict, model: dict | None) -> tuple[float, list[str], list[str]]:
+    """-> (multiplier, notes, strong): `strong` lists the reported reasons that matched
+    this job closely enough to hide it from results by default."""
     if not model or not model.get("n"):
-        return 1.0, []
-    mult, notes = 1.0, []
+        return 1.0, [], []
+    mult, notes, strong = 1.0, [], []
+    title = job.get("title", "") or ""
     c = _company_norm(job.get("company", ""))
+    if c and c in model.get("blocked", ()):
+        mult *= 0.3
+        notes.append("you said you don't want this company")
+        strong.append("company")
     net_c = model["companies"].get(c, 0) if c else 0
     if net_c >= MIN_MARKS:
         mult *= 0.7
@@ -321,11 +393,49 @@ def feedback_adjust(job: dict, model: dict | None) -> tuple[float, list[str]]:
     elif net_c <= -1:
         mult *= 1.1
         notes.append("you saved/liked jobs at this company")
-    bad = sorted(t for t in _tokens(job.get("title", "")) if model["tokens"].get(t, 0) >= MIN_MARKS)
+    bad = sorted(t for t in _tokens(title) if model["tokens"].get(t, 0) >= MIN_MARKS)
     if bad:
         mult *= 0.8
         notes.append("similar title to jobs you rejected: " + ", ".join(bad[:3]))
+    for reason, need in _REASON_MIN.items():
+        hit = sorted(t for t in _topic_words(title) if model.get("r_tokens", {}).get(reason, {}).get(t, 0) >= need)
+        if hit:
+            mult *= _REASON_PENALTY
+            notes.append(f"you reported similar jobs ({REASONS[reason][1]}): " + ", ".join(hit[:3]))
+            strong.append(reason)
+    if model.get("construction") and construction_domain(title, job.get("description", "") or ""):
+        notes.append("you reported construction/real-estate work as not what you want")
+        if "construction" not in strong:
+            strong.append("construction")
+    lk = loc_key(job.get("location", ""))
+    if lk and model.get("locations", {}).get(lk, 0) >= 2:
+        mult *= 0.5
+        notes.append("you reported this location as not really in your area")
+        strong.append("location")
+    msy = model.get("min_senior_years")
+    if msy is not None:
+        yrs = job.get("years_required")
+        if not isinstance(yrs, (int, float)):
+            yrs = years_required(job.get("description", "") or "")
+        if yrs is not None and yrs >= msy:
+            mult *= 0.6
+            notes.append(f"you reported jobs asking {msy}+ years as too senior")
+            strong.append("too_senior")
+    if model.get("junior_reports", 0) >= 2 and has_junior_marker(title):
+        mult *= 0.7
+        notes.append("you reported junior-level jobs as too junior")
+    return mult, notes, strong
+
+
+def feedback_adjust(job: dict, model: dict | None) -> tuple[float, list[str]]:
+    """-> (multiplier, notes) from what the candidate marked before."""
+    mult, notes, _ = _feedback(job, model)
     return mult, notes
+
+
+def learned_exclusion(job: dict, model: dict | None) -> list[str]:
+    """Reasons (REASONS codes) under which this job resembles ones the candidate reported."""
+    return _feedback(job, model)[2]
 
 
 # ── Junior finance / investment track ────────────────────────────────────────
@@ -422,7 +532,7 @@ def passes_relevance(job: dict) -> bool:
 
 _CONSTRUCTION = re.compile(
     r"construction|urban renewal|real[- ]estate|contractor|civil engineering|site manager|building (permit|project)|residential project|"
-    r"בניה|בנייה|בנוי|התחדשות עירונית|פינוי[ -]?בינוי|תמ\"א|תמ״א|קבלן|קבלנים|נדל\"ן|נדלן|אתר בנייה|שיפוצים|אדריכל|מהנדס בניין|הנדסה אזרחית",
+    r"בניה|בנייה|בניין|בניינים|הנדסאי|בנוי|התחדשות עירונית|פינוי[ -]?בינוי|תמ\"א|תמ״א|קבלן|קבלנים|נדל\"ן|נדלן|אתר בנייה|שיפוצים|אדריכל|מהנדס בניין|הנדסה אזרחית",
     re.I)
 
 
@@ -461,7 +571,7 @@ def score(job: dict, profile: dict, feedback: dict | None = None) -> dict:
     s_val, s_reason = seniority_fit(title, desc, _candidate_years(profile), bool(_ui(profile, "student")))
     k_val, matched, missing = skills_fit(text, profile)
     mult, flags, positives = red_flags(text, profile, finance)
-    if construction_domain(title, desc) and not _ui(profile, "allow_construction"):
+    if construction_domain(title, desc) and (not _ui(profile, "allow_construction") or (feedback or {}).get("construction")):
         mult *= 0.45
         flags.append("construction / urban-renewal / real-estate domain (outside your target)")
 

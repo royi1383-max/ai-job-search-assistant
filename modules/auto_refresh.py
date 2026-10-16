@@ -23,7 +23,7 @@ RUNNING_FLAG = os.path.join(DATA_DIR, "refresh_running.flag")
 REFRESH_EVERY_H = 6
 STARTUP_DELAY_S = 90
 CHECK_EVERY_S = 600
-MAX_SEEN = 5000
+MAX_SEEN = 20000
 
 DEFAULT_SETTINGS = {
     "categories": ["📊 Data & Analytics", "💼 Business & Operations", "🧭 Consulting", "🌱 Junior Finance & Investment"],
@@ -78,7 +78,7 @@ def age_hours(ts: str) -> float:
 VISIT_WINDOW_MIN = 30
 
 
-def mark_new(job_ids: list[str]) -> set[str]:
+def mark_new(job_ids: list[str], ckeys: dict | None = None) -> set[str]:
     """Ids not seen on an earlier visit; remembers all ids shown.
 
     A "visit" lasts VISIT_WINDOW_MIN minutes from the last page load, so a
@@ -91,9 +91,11 @@ def mark_new(job_ids: list[str]) -> set[str]:
     now = datetime.now()
     same_visit = (state.get("visit_ts") and
                   (now - datetime.fromisoformat(state["visit_ts"])).total_seconds() < VISIT_WINDOW_MIN * 60)
-    fresh = set() if state.get("first") else {i for i in job_ids if i not in prev}
+    ckeys = ckeys or {}
+    # seen by id, or seen as the same company+title under another id (re-posted listings)
+    fresh = set() if state.get("first") else {i for i in job_ids if i not in prev and ckeys.get(i) not in prev}
     new = (set(state.get("new", [])) | fresh) if same_visit else fresh
-    _write(SEEN_PATH, {"ids": list(prev | set(job_ids))[-MAX_SEEN:], "visit_ts": now.isoformat(timespec="seconds"),
+    _write(SEEN_PATH, {"ids": list(prev | set(job_ids) | {k for k in ckeys.values() if k})[-MAX_SEEN:], "visit_ts": now.isoformat(timespec="seconds"),
                        "new": list(new), "first": False})
     return new
 
