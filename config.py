@@ -47,6 +47,7 @@ ROLE_CATEGORIES = {
         "Data Researcher", "BI Lead", "BI Manager",
     ],
     "💼 Business & Operations": [
+        "Executive Business Partner", "Business Partner", "Head of Operations", "Business Manager", "Strategic Operations Manager",
         "Operations Manager",
         "Operations Coordinator",
         "Operations Associate",
@@ -162,6 +163,7 @@ PRIMARY_QUERIES = {
                                  "data analyst", "product analyst", "bi analyst",
                                  "junior analyst", "business insights"],
     "💼 Business & Operations": [
+        "executive business partner", "business partner", "head of operations", "business manager", "strategic operations", "business excellence",
         "operations manager",
         "organization and methods",
         "continuous improvement",
@@ -196,6 +198,7 @@ PRIMARY_QUERIES = {
 PRIMARY_QUERIES_HE = {
     "📊 Data & Analytics":     ["אנליסט נתונים", "דאטה אנליסט", "אנליסט BI", "מנתח נתונים", "אנליסט"],
     "💼 Business & Operations": [
+        "אופרציה עסקית", "שותף עסקי", "מנהל אופרציה",
         "ארגון ושיטות",
         "מנהל תפעול",
         "רכז תפעול",
@@ -245,6 +248,7 @@ MATCH_KEYWORDS = {
         "decision science", "decision scientist", "kpi",
     ],
     "💼 Business & Operations": [
+        "business partner", "executive business partner", "head of operations", "business manager", "strategic operations", "strategy and operations", "operations lead", "commercial operations",
         "operations manager",
         "operations coordinator",
         "operations associate",
@@ -384,6 +388,7 @@ MATCH_KEYWORDS_HE = {
         "מפתח BI", "מפתחת BI",
     ],
     "💼 Business & Operations": [
+        "אופרציה עסקית", "שותף עסקי", "שותפה עסקית", "מנהל אופרציה", "מנהלת אופרציה",
         "ארגון ושיטות",
         "אנליסט ארגון ושיטות",
         "מנהל תפעול",
@@ -497,6 +502,7 @@ CATEGORY_EXCLUDE_KEYWORDS = {
     ],
     # Generic ops-manager / strategy titles also appear for non-business roles.
     "💼 Business & Operations": [
+        "hr business partner", "human resources business partner", "people business partner", "talent business partner", "it business partner", "hrbp",
         "flight operations",
         "aviation",
         "people operations",

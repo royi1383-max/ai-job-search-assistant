@@ -9,10 +9,10 @@ from config import PROFILE_PATH, DATA_DIR, CV_FOLDER, TARGET_ROLES
 
 def save_profile(data: dict):
     os.makedirs(DATA_DIR, exist_ok=True)
-    if "ui_defaults" not in data:                       # edit forms don't know this key; keep it
-        old = st.session_state.get("profile") or {}
-        if old.get("ui_defaults"):
-            data = {**data, "ui_defaults": old["ui_defaults"]}
+    old = st.session_state.get("profile") or {}
+    for k in ("ui_defaults", "extra_titles"):             # edit forms don't know these keys; keep them
+        if k not in data and old.get(k):
+            data = {**data, k: old[k]}
     with open(PROFILE_PATH, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     st.session_state.profile = data

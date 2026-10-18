@@ -398,11 +398,76 @@ JUNIOR_FINANCE = "🌱 Junior Finance & Investment"
 CATEGORY_PREDICATES = {JUNIOR_FINANCE: matching.passes_relevance}
 
 
+_extra_cache: dict = {"stamp": None, "titles": []}
+
+
+def _extra_titles() -> list[str]:
+    """Titles the candidate added by hand (profile.json "extra_titles"): searched for and always kept."""
+    try:
+        from config import PROFILE_PATH
+        stamp = os.path.getmtime(PROFILE_PATH)
+        if _extra_cache["stamp"] != stamp:
+            with open(PROFILE_PATH, encoding="utf-8") as f:
+                titles = json.load(f).get("extra_titles") or []
+            _extra_cache.update(stamp=stamp, titles=[t.strip() for t in titles if t and t.strip()])
+        return _extra_cache["titles"]
+    except Exception:
+        return []
+
+
+def add_extra_title(title: str) -> None:
+    from config import PROFILE_PATH
+    with open(PROFILE_PATH, encoding="utf-8") as f:
+        prof = json.load(f)
+    titles = prof.get("extra_titles") or []
+    if title.strip() and title.strip().lower() not in [t.lower() for t in titles]:
+        titles.append(title.strip())
+    prof["extra_titles"] = titles
+    with open(PROFILE_PATH, "w", encoding="utf-8") as f:
+        json.dump(prof, f, ensure_ascii=False, indent=2)
+    st.session_state.profile = prof
+
+
+def set_extra_titles(titles: list[str]) -> None:
+    from config import PROFILE_PATH
+    with open(PROFILE_PATH, encoding="utf-8") as f:
+        prof = json.load(f)
+    prof["extra_titles"] = titles
+    with open(PROFILE_PATH, "w", encoding="utf-8") as f:
+        json.dump(prof, f, ensure_ascii=False, indent=2)
+    st.session_state.profile = prof
+
+
+def _add_extra_cb() -> None:
+    t = _title_from_input(st.session_state.get("extra_title_input", ""))
+    st.session_state.extra_title_input = ""
+    st.session_state.extra_title_msg = ("ok", t) if t else ("err", "")
+    if t:
+        add_extra_title(t)
+
+
+def _title_from_input(text: str) -> str:
+    """A LinkedIn job link becomes that posting's title; anything else is taken as the title itself."""
+    text = (text or "").strip()
+    m = re.search(r"linkedin\.com/jobs/(?:view|collections)[^\s]*?(\d{8,})", text) or re.search(r"currentJobId=(\d{8,})", text)
+    if not m:
+        return text
+    try:
+        from bs4 import BeautifulSoup
+        r = requests.get(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{m.group(1)}", headers=HEADERS, timeout=10)
+        el = BeautifulSoup(r.text, "html.parser").select_one("h2.top-card-layout__title, .topcard__title")
+        return el.get_text(strip=True) if el else ""
+    except Exception:
+        return ""
+
+
 def _matches_categories(job: dict, selected_categories: list[str]) -> bool:
     """Return True if job title contains at least one keyword from any selected category."""
     if not selected_categories:
         return True
     title = job.get("title", "").lower()
+    if any(x.lower() in title for x in _extra_titles()):
+        return True
     title_he = _normalize_he(job.get("title", ""))
     for cat in selected_categories:
         if any(ex in title for ex in CATEGORY_EXCLUDE_KEYWORDS.get(cat, [])):
@@ -424,6 +489,7 @@ def get_search_queries(selected_categories: list[str], custom: str = "") -> list
         queries.extend(PRIMARY_QUERIES_HE.get(cat, []))
     if custom.strip():
         queries.append(custom.strip())
+    queries.extend(_extra_titles())
     return list(dict.fromkeys(queries))
 
 
@@ -1321,6 +1387,15 @@ _HIREME_LOCK = __import__("threading").Lock()    # one Chrome per profile at a t
 HIREME_STATUS = {"state": "unknown"}              # unknown | ok | not_logged_in | expired
 
 
+def _plain_text(v) -> str:
+    """HireMe sends description/requirements as a string for most jobs but as a dict or list for some."""
+    if isinstance(v, dict):
+        return " ".join(_plain_text(x) for x in v.values() if x)
+    if isinstance(v, (list, tuple)):
+        return " ".join(_plain_text(x) for x in v if x)
+    return str(v or "")
+
+
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
 def _fetch_hiremetech(queries: tuple) -> list[dict]:
     profile = os.path.join(DATA_DIR, "browser_profile", "hiremetech")
@@ -1369,7 +1444,7 @@ def _fetch_hiremetech(queries: tuple) -> list[dict]:
                                     "source": "HireMe",
                                     "url": j.get("site_url") or j.get("job_url") or "",
                                     "description": _strip_html(" ".join(filter(None, [
-                                        j.get("description"), j.get("requirements")])))[:6000],
+                                        _plain_text(j.get("description")), _plain_text(j.get("requirements"))])))[:6000],
                                     "date": (j.get("posted_date") or "")[:10],
                                     "years_required": (j.get("experience") or {}).get("min_years"),
                                 })
@@ -1946,6 +2021,25 @@ def _profile_ui(key: str, default):
         return default
 
 
+_NICHE_CATS = ("🎓 Student & Entry-Level", "🏷️ Data Quality & AI Ops")
+# student / internship / data-entry / labeling roles: out of the way unless the profile asks for them
+_ENTRY_NOISE = re.compile(
+    r"student|intern(?:ship)?(?![a-z])|סטודנט|התמחות|data entry|הזנת נתונים|annotat|labell?ing|תיוג|validation|וולידציה|ואלידציה", re.I)
+
+
+def _visible_categories() -> list[str]:
+    wanted = set(_profile_ui("categories", []) or [])
+    return [c for c in ROLE_CATEGORIES if c not in _NICHE_CATS or c in wanted]
+
+
+def _hide_entry_default(profile: dict) -> bool:
+    explicit = ((profile or {}).get("ui_defaults") or {}).get("hide_entry_level")
+    if explicit is not None:
+        return bool(explicit)
+    ui = (profile or {}).get("ui_defaults") or {}
+    return not (ui.get("student") or matching._dataq_background(profile))
+
+
 def _job_years(job: dict):
     """Years of experience the posting asks for: the source's structured value if
     it has one, else parsed from the description; None when it does not say."""
@@ -1971,7 +2065,7 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
     L = (lambda h, e: h if he else e)
 
     present_sources = sorted({j["source"] for j in jobs})
-    present_cats = [c for c in ROLE_CATEGORIES if any(c in _job_categories(j) for j in jobs)]
+    present_cats = [c for c in _visible_categories() if any(c in _job_categories(j) for j in jobs)]
     site_opts = {k: (v[0] if he else v[1]) for k, v in _SITE_TYPES.items()
                  if any(j["source"] in v[2] for j in jobs)}
 
@@ -2002,6 +2096,9 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
                                 format_func=lambda i: _MAX_YEARS_OPTIONS[i][1 if he else 2])
         strict_rel = st.columns(1)[0].checkbox(L("הסתר משרות שלא קשורות לרקע שלי (אלא אם ג'וניור)", "Hide roles unrelated to my background (unless entry-level)"),
                                     value=_profile_ui("strict_relevance", True), key="rf_relevance")
+        hide_entry = st.columns(1)[0].checkbox(
+            L("הסתר משרות סטודנט, התמחות, הזנת נתונים ותיוג", "Hide student, internship, data-entry and labeling roles"),
+            value=_hide_entry_default(st.session_state.get("profile", {})), key="rf_hide_entry")
         only_new = r3[0].checkbox(L("רק חדשות מאז הביקור האחרון", "Only new since last visit"), value=False, key="rf_onlynew")
         show_hidden = r3[2].checkbox(L("הצג שסימנתי כלא רלוונטי", "Show ones I rejected"), value=False, key="rf_showhidden")
         hide_learned = r3[1].checkbox(L("הסתר משרות דומות למה שדיווחתי", "Hide jobs like ones I reported"),
@@ -2041,7 +2138,9 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
             yrs = _job_years(j)
             if yrs is not None and yrs > max_years:
                 continue
-        if strict_rel and not matching.passes_relevance(j):
+        if strict_rel and not matching.passes_relevance(j, st.session_state.get("profile", {})):
+            continue
+        if hide_entry and _ENTRY_NOISE.search(j.get("title", "") or ""):
             continue
         if only_new and not j.get("_new"):
             continue
@@ -2082,7 +2181,7 @@ def _render_jobs(lang: str):
         cat_label = "תחומים" if lang == "he" else "Role Categories"
         selected_categories = st.multiselect(
             cat_label,
-            list(ROLE_CATEGORIES.keys()),
+            _visible_categories(),
             default=[c for c in _profile_ui("categories", ["📊 Data & Analytics", "💼 Business & Operations", "🧭 Consulting", JUNIOR_FINANCE]) if c in ROLE_CATEGORIES],
             label_visibility="collapsed",
             placeholder="בחר תחומים..." if lang == "he" else "Select categories...",
@@ -2096,6 +2195,29 @@ def _render_jobs(lang: str):
             index=exp_levels.index(_profile_ui("exp_level", "Mid (2-5 שנים)")),
             label_visibility="collapsed",
         )
+
+    # ── Missed a job? Teach the title ────────────────────────────────────────
+    with st.expander("➕ משרה שפספסנו? הוסף כותרת או לינק" if lang == "he" else "➕ Missed a job? Add its title or link",
+                     expanded=False):
+        st.caption("הדבק כותרת (למשל Executive Business Partner) או לינק של משרה בלינקדאין. הכותרת נכנסת לחיפוש, לא מסוננת לעולם ומקבלת התאמה גבוהה."
+                   if lang == "he" else
+                   "Paste a title (e.g. Executive Business Partner) or a LinkedIn job link. It joins the search, is never filtered out and scores high.")
+        ci, cb = st.columns([4, 1])
+        ci.text_input("title", key="extra_title_input", label_visibility="collapsed",
+                      placeholder="Executive Business Partner / https://www.linkedin.com/jobs/view/...")
+        cb.button("הוסף" if lang == "he" else "Add", key="extra_title_add", on_click=_add_extra_cb)
+        msg = st.session_state.pop("extra_title_msg", None)
+        if msg:
+            (st.success if msg[0] == "ok" else st.warning)(
+                (f"נוסף: {msg[1]}. יכנס בחיפוש הבא (אפשר ללחוץ חפש)." if lang == "he" else f"Added: {msg[1]}. Used from the next search.")
+                if msg[0] == "ok" else ("לא הצלחתי לזהות כותרת מהלינק, הקלד אותה ידנית." if lang == "he" else "Couldn't read a title from that link; type it instead."))
+        cur = _extra_titles()
+        if cur:
+            keep = st.multiselect("הכותרות שהוספתי (הסרה = מחיקה)" if lang == "he" else "My added titles (remove to delete)",
+                                  cur, default=cur, key="extra_keep_" + _stable_hash("|".join(cur)))
+            if set(keep) != set(cur):
+                set_extra_titles(keep)
+                st.rerun()
 
     # ── Row 2: Custom role + Sources + Search ────────────────────────────────
     col_custom, col_src, col_btn = st.columns([3, 2, 1])

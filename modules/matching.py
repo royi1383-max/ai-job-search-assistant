@@ -23,6 +23,7 @@ _CORE = [
 ]
 _ADJACENT = [
     r"operations (manager|coordinator|associate|lead|specialist|analyst)", r"operation(s|al) excellence", r"continuous improvement", r"organi[sz]ation(al)? (and|&) methods", r"org(anization)? ?(&|and) ?methods", r"o&m analyst", r"organi[sz]ational (consultant|development)", r"(operations|process|business|management|strategy) consult", r"consulting (analyst|associate)", r"(^|\s)consultant", r"ארגון ושיטות", r"תפעול", r"אופרציה", r"מצוינות תפעולית", r"מצויינות תפעולית", r"שיפור (מתמיד|תהליכים)", r"ייעול תהליכים", r"פיתוח ארגוני", r"יועץ|יועצת|ייעוץ", 
+    r"(executive )?business partner", r"head of operations", r"business manager", r"שותפ(ה|ים)? עסק", r"אופרציה עסקית",
     r"business operations", r"bizops", r"operations analyst", r"strategy (&|and) operations",
     r"strategic (finance|analyst)", r"product operations", r"pricing analyst", r"analytics engineer",
     r"data scientist", r"bi developer", r"data engineer", r"product manager", r"program manager",
@@ -57,6 +58,16 @@ def _profile_re(profile, key):
 
 
 _PROFILE_HIT = "matches the roles you target"
+
+
+def _extra_titles_re(profile):
+    """Titles the candidate added by hand ("a job you missed"): substring match on the job title."""
+    titles = tuple(t.strip().lower() for t in ((profile or {}).get("extra_titles") or []) if t and t.strip())
+    if not titles:
+        return None
+    if titles not in _PROFILE_RE:
+        _PROFILE_RE[titles] = re.compile("|".join(re.escape(t) for t in titles), re.I)
+    return _PROFILE_RE[titles]
 
 
 def _dataq_background(profile) -> bool:
@@ -94,6 +105,9 @@ _TECH_OPS = re.compile(
 def role_fit(title: str, profile: dict | None = None) -> tuple[float, str, bool]:
     """-> (0..1, reason, finance_family)"""
     t = title.lower()
+    extra = _extra_titles_re(profile)
+    if extra and extra.search(t):
+        return 0.95, "matches a title you added by hand", False
     if _any(_FINANCE, t):
         return 0.25, "role is in finance/investments, which usually asks for a finance degree", True
     core = _profile_re(profile, "core_patterns")
@@ -109,7 +123,7 @@ def role_fit(title: str, profile: dict | None = None) -> tuple[float, str, bool]
     if _any(_DATAQ, t) and not _any(_NOT_ANALYTICS[:1] + [r"engineer", r"developer", r"devops"], t):
         if _dataq_background(profile):
             return 0.9, "data quality / annotation / AI-data role, matches your background", False
-        return 0.5, "data-quality or AI-data role, adjacent to your target roles", False
+        return 0.3, "data-quality / annotation work, outside your background", False
     if _any(_CORE, t):
         return 1.0, "core analyst role (business / data / product / BI)", False
     if _any(_ADJACENT, t):
@@ -470,6 +484,7 @@ def junior_eligible(job: dict) -> bool:
 
 _RELATED = [
     r"operations (manager|coordinator|associate|lead|specialist|analyst)", r"operation(s|al) excellence", r"continuous improvement", r"organi[sz]ation(al)? (and|&) methods", r"org(anization)? ?(&|and) ?methods", r"o&m analyst", r"organi[sz]ational (consultant|development)", r"(operations|process|business|management|strategy) consult", r"consulting (analyst|associate)", r"(^|\s)consultant", r"ארגון ושיטות", r"תפעול", r"אופרציה", r"מצוינות תפעולית", r"מצויינות תפעולית", r"שיפור (מתמיד|תהליכים)", r"ייעול תהליכים", r"פיתוח ארגוני", r"יועץ|יועצת|ייעוץ", 
+    r"(executive )?business partner", r"head of operations", r"business manager", r"שותפ(ה|ים)? עסק", r"אופרציה עסקית",
     r"business operations", r"bizops", r"strategy (&|and) operations", r"strategic analyst", r"product operations",
     r"pricing analyst", r"analytics engineer", r"bi developer", r"מפתח(ת)? bi", r"data scientist", r"commercial analyst",
     r"revenue operations", r"sales operations", r"process (analyst|improvement)", r"industrial engineer",
@@ -512,9 +527,12 @@ def junior_evidence(job: dict) -> bool:
     return evidence
 
 
-def passes_relevance(job: dict) -> bool:
+def passes_relevance(job: dict, profile: dict | None = None) -> bool:
     """core/related always pass; finance passes when junior-eligible (economists need
     a junior marker or <=1 year); anything else needs positive junior evidence."""
+    extra = _extra_titles_re(profile)
+    if extra and extra.search((job.get("title", "") or "").lower()):
+        return True
     tier = relevance_tier(job.get("title", ""))
     if tier in ("core", "related"):
         return True
@@ -582,7 +600,7 @@ def score(job: dict, profile: dict, feedback: dict | None = None) -> dict:
         total = min(total, 0.35)
     if any(f.startswith("construction") for f in flags):
         total = min(total, 0.3)
-    if r_reason != _PROFILE_HIT and not passes_relevance(job):
+    if r_reason != _PROFILE_HIT and not passes_relevance(job, profile):
         total = min(total, 0.3)
         flags.append("no clear link to your degree/experience and not entry-level")
     if s_val <= 0.2:
