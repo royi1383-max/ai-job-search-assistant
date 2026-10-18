@@ -80,6 +80,30 @@ _LOCATION_ALIASES = {
 
 # ── Location filter ───────────────────────────────────────────────────────────
 
+# Boards (Drushim especially) list a dozen cities in the location field to look broad, while the
+# title names the real one ("... באור יהודה"). A city named in the title that is outside the
+# center region decides the job's location, unless the title also names a center city.
+_OFF_CENTER_CITIES = [
+    "אור יהודה", "or yehuda", "יהוד", "yehud", "ראשון לציון", "rishon", "רחובות", "rehovot", "אשדוד", "ashdod",
+    "אשקלון", "ashkelon", "נתניה", "netanya", "כפר סבא", "kfar saba", "רעננה", "raanana", "ra'anana",
+    "הוד השרון", "hod hasharon", "ראש העין", "rosh haayin", "rosh ha'ayin", "לוד", "רמלה", "ramla", "מודיעין", "modiin",
+    "חיפה", "haifa", "ירושלים", "jerusalem", "באר שבע", "beer sheva", "beersheba", "נס ציונה", "nes ziona",
+    "יבנה", "yavne", "קריית אונו", "kiryat ono", "חדרה", "hadera", "קיסריה", "caesarea", "אילת", "eilat",
+    "עפולה", "afula", "נצרת", "nazareth", "טבריה", "tiberias", "קריית גת", "kiryat gat", "קריית שמונה",
+    "נתב\"ג", "airport city", "שוהם", "shoham", "גדרה", "gedera", "זכרון יעקב", "zichron", "פרדס חנה", "בנימינה",
+    "כרמיאל", "karmiel", "עכו", "acre", "נהריה", "nahariya", "דימונה", "dimona", "אופקים", "ofakim", "שדרות", "sderot",
+]
+_OFF_CENTER_RE = re.compile(
+    "|".join(f"(?<![א-תa-z])[בלמהו]?{re.escape(c)}(?![א-תa-z])" for c in _OFF_CENTER_CITIES), re.I)
+
+
+def title_city_off_center(title: str) -> bool:
+    t = (title or "").lower()
+    if any(c in t for c in CENTER_CITIES):
+        return False
+    return bool(_OFF_CENTER_RE.search(t))
+
+
 def _filter_by_location(jobs: list[dict], location: str) -> list[dict]:
     if not location or location.lower() in ("", "all israel", "all"):
         return jobs
@@ -88,6 +112,8 @@ def _filter_by_location(jobs: list[dict], location: str) -> list[dict]:
     result = []
     for j in jobs:
         job_loc = (j.get("location") or "").lower()
+        if loc_lower == "center" and title_city_off_center(j.get("title", "")):
+            continue
         if not job_loc or any(a in job_loc for a in allowed):
             result.append(j)
     return result
@@ -1990,13 +2016,23 @@ _SITE_TYPES = {
 }
 
 _FS_OPTIONS = [(None, "הכל", "Any"), (0, "היום", "Today"),
-               (2, "עד 3 ימים", "Last 3 days"), (6, "עד 7 ימים", "Last 7 days")]
-_POSTED_OPTIONS = [(None, "הכל", "Any"), (1, "24 שעות", "24 hours"), (3, "3 ימים", "3 days"),
+               (2, "עד יומיים אחורה", "Up to 2 days back"), (6, "עד 7 ימים", "Last 7 days")]
+_POSTED_OPTIONS = [(None, "הכל", "Any"), (1, "24 שעות", "24 hours"), (2, "עד יומיים אחורה", "Up to 2 days back"), (3, "3 ימים", "3 days"),
                    (7, "שבוע", "1 week"), (30, "חודש", "1 month")]
 _SORT_OPTIONS = [("fresh", "נראתה לראשונה (חדש ראשון)", "First seen (newest)"),
                  ("posted", "תאריך המשרה (חדש ראשון)", "Posted date (newest)"),
                  ("match", "אחוז התאמה", "Match %"),
                  ("company", "שם חברה (א-ת)", "Company (A-Z)")]
+
+
+def _option_idx(options: list, value) -> int:
+    return next((i for i, o in enumerate(options) if o[0] == value), 0)
+
+
+# Default window: today plus the two days before it, so a weekend (or a lazy Sunday)
+# does not hide Friday's listings. Per profile: ui_defaults {"fs_days": n, "posted_days": n}.
+_DEFAULT_FS_DAYS = 2
+_DEFAULT_POSTED_DAYS = 2
 
 
 def _days_since(date_str: str):
@@ -2072,9 +2108,11 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
     with st.expander(L("🎛️ סינון ומיון תוצאות", "🎛️ Filter & sort results"), expanded=True):
         r1 = st.columns(4)
         fs_i = r1[0].selectbox(L("נראתה לראשונה", "First seen"), range(len(_FS_OPTIONS)),
-                               format_func=lambda i: _FS_OPTIONS[i][1 if he else 2], key="rf_fs")
+                               format_func=lambda i: _FS_OPTIONS[i][1 if he else 2], key="rf_fs",
+                               index=_option_idx(_FS_OPTIONS, _profile_ui("fs_days", _DEFAULT_FS_DAYS)))
         po_i = r1[1].selectbox(L("תאריך המשרה באתר", "Posted date"), range(len(_POSTED_OPTIONS)),
-                               format_func=lambda i: _POSTED_OPTIONS[i][1 if he else 2], key="rf_posted")
+                               format_func=lambda i: _POSTED_OPTIONS[i][1 if he else 2], key="rf_posted",
+                               index=_option_idx(_POSTED_OPTIONS, _profile_ui("posted_days", _DEFAULT_POSTED_DAYS)))
         sort_i = r1[2].selectbox(L("מיון", "Sort by"), range(len(_SORT_OPTIONS)),
                                  format_func=lambda i: _SORT_OPTIONS[i][1 if he else 2], key="rf_sort")
         text = r1[3].text_input(L("חיפוש חופשי", "Text search"), key="rf_text",
@@ -2096,6 +2134,9 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
                                 format_func=lambda i: _MAX_YEARS_OPTIONS[i][1 if he else 2])
         strict_rel = st.columns(1)[0].checkbox(L("הסתר משרות שלא קשורות לרקע שלי (אלא אם ג'וניור)", "Hide roles unrelated to my background (unless entry-level)"),
                                     value=_profile_ui("strict_relevance", True), key="rf_relevance")
+        hide_title_city = st.columns(1)[0].checkbox(
+            L("הסתר משרות שהכותרת שלהן מציינת עיר מחוץ למרכז", "Hide jobs whose title names a city outside the center"),
+            value=True, key="rf_titlecity")
         hide_entry = st.columns(1)[0].checkbox(
             L("הסתר משרות סטודנט, התמחות, הזנת נתונים ותיוג", "Hide student, internship, data-entry and labeling roles"),
             value=_hide_entry_default(st.session_state.get("profile", {})), key="rf_hide_entry")
@@ -2141,6 +2182,8 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
         if strict_rel and not matching.passes_relevance(j, st.session_state.get("profile", {})):
             continue
         if hide_entry and _ENTRY_NOISE.search(j.get("title", "") or ""):
+            continue
+        if hide_title_city and title_city_off_center(j.get("title", "")):
             continue
         if only_new and not j.get("_new"):
             continue
