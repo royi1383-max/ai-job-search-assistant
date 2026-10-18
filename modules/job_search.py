@@ -41,6 +41,8 @@ SOURCE_COLORS = {
     "Career Page":"#e11d48",
     "SmartRecruiters": "#00b074",
     "JobMaster":  "#d946ef",
+    "GotFriends": "#0ea5e9",
+    "Nisha":      "#14b8a6",
     "Comeet":     "#f97316",
     "Ashby":      "#7c3aed",
     "Workday":    "#0073e6",
@@ -218,7 +220,7 @@ def _save_first_seen(data: dict) -> None:
 
 _SOURCE_PRIORITY = {name: i for i, name in enumerate([
     "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable",
-    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn", "HireMe",
+    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn", "HireMe", "GotFriends", "Nisha",
 ])}
 
 
@@ -272,9 +274,17 @@ def _company_key(name: str) -> str:
     return keys[0] if keys else ""
 
 
+# Recruitment agencies hide the client: "Data Analyst בחברת סטארט-אפ" on their own site is
+# "Data Analyst" when the same agency re-posts it on LinkedIn or AllJobs.
+_AGENCY_KEYS = {"gotfriends", "nisha", "נישה", "גוטפרנדס"}
+_CLIENT_DESCRIPTOR = re.compile(r"\s+ב(?:חברת|חברה|חברות|ארגון|בנק|קבוצת|סטארט|סטרטאפ|מוסד|עסק)\S*.*$")
+
+
 def _job_dedup_key(job: dict) -> tuple:
     title = _norm_text(job.get("title"))
     company = _company_key(job.get("company"))
+    if company in _AGENCY_KEYS:
+        title = _norm_text(_CLIENT_DESCRIPTOR.sub("", job.get("title") or ""))
     if company:
         return (company, title)
     # Anonymous listing (agency / confidential): same generic title in a
@@ -311,9 +321,11 @@ def _cross_source_dedup(jobs: list[dict]) -> list[dict]:
         return (1, _SOURCE_PRIORITY.get(j.get("source", ""), 99))
 
     keep = set()
-    for group in groups.values():
+    for key, group in groups.items():
         winner = group[0] if len(group) == 1 else min(group, key=rank)
         keep.add(id(winner))
+        if key[0] in _AGENCY_KEYS:
+            keep.update(id(j) for j in group if j.get("source") == winner.get("source"))
 
     return [j for j in jobs if id(j) in keep]
 
@@ -1606,7 +1618,146 @@ def _fetch_workable(query: str, location: str = "Israel") -> list[dict]:
         return []
 
 
-ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster", "HireMe"]
+ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha"]
+# Nisha is selectable but off by default: its listings are mostly controller / engineering roles.
+DEFAULT_SOURCES = [x for x in ALL_SOURCES if x != "Nisha"]
+
+
+# ── Recruitment-agency portals: GotFriends and Nisha ──────────────────────────
+# Both publish schema.org JobPosting data (title, description, date). The employer is hidden
+# behind the agency, so the agency is the company: a role they also posted on LinkedIn /
+# AllJobs / Drushim collapses into one listing (same company + same title).
+
+def _jsonld_postings(html: str) -> list[dict]:
+    """Every schema.org JobPosting in a page, including several objects concatenated in one script."""
+    out = []
+    for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', html, re.S):
+        blob, pos, dec = m.group(1).strip(), 0, json.JSONDecoder(strict=False)
+        while pos < len(blob):
+            while pos < len(blob) and blob[pos] in " \r\n\t,":
+                pos += 1
+            if pos >= len(blob):
+                break
+            try:
+                obj, pos = dec.raw_decode(blob, pos)
+            except ValueError:
+                break
+            for x in (obj if isinstance(obj, list) else [obj]):
+                if isinstance(x, dict) and x.get("@type") == "JobPosting":
+                    out.append(x)
+    return out
+
+
+def _posting_location(p: dict) -> str:
+    loc = p.get("jobLocation")
+    loc = loc[0] if isinstance(loc, list) and loc else loc
+    addr = loc.get("address") if isinstance(loc, dict) else None
+    if isinstance(addr, dict):
+        parts = [x.strip() for x in (addr.get("addressLocality"), addr.get("addressRegion")) if x and x.strip()]
+        return ", ".join(x for x in parts if x.upper() not in ("ISR", "IL", "ISRAEL", "ישראל"))   # country alone says nothing
+    return ""
+
+
+_GOTFRIENDS_CATEGORIES = ("bibig_data", "projects", "executive-position", "graduates", "system")
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_gotfriends() -> list[dict]:
+    """GotFriends (high-tech recruitment): the BI/data, projects, executive, graduates and
+    systems lobbies plus the sub-pages they link to. Each page holds its 10 newest postings."""
+    base = "https://www.gotfriends.co.il"
+    get = lambda u: requests.get(u, headers=HEADERS, timeout=15)
+    try:
+        pages = [f"{base}/jobslobby/{c}/" for c in _GOTFRIENDS_CATEGORIES]
+        htmls = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+            for url, r in zip(pages, ex.map(get, pages)):
+                if r.status_code == 200:
+                    htmls[url] = r.text
+        subs = set()
+        for url, html in htmls.items():
+            cat = url.rstrip("/").rsplit("/", 1)[-1]
+            subs |= {base + h for h in re.findall(r'href="(/jobslobby/' + re.escape(cat) + r'/[a-z0-9-]+/)"', html)}
+        subs = sorted(subs - set(htmls))[:30]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+            for url, r in zip(subs, ex.map(get, subs)):
+                if r.status_code == 200:
+                    htmls[url] = r.text
+        out, seen = [], set()
+        for html in htmls.values():
+            for p in _jsonld_postings(html):
+                ident = (p.get("identifier") or {}).get("value") or p.get("url")
+                if not ident or ident in seen:
+                    continue
+                seen.add(ident)
+                out.append({
+                    "id": f"gf_{ident}",
+                    "title": (p.get("title") or "").strip(),
+                    "company": "Gotfriends",
+                    "location": _posting_location(p),
+                    "source": "GotFriends",
+                    "url": p.get("url") or "",
+                    "description": _strip_html(p.get("description") or "")[:3000],
+                    "date": (p.get("datePosted") or "")[:10],
+                })
+        return out
+    except Exception:
+        return []
+
+
+_NISHA_CATEGORIES = ("finance", "high-tech", "marketing-sales")     # finance / high-tech / operations
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_nisha() -> list[dict]:
+    """Nisha (high-tech / finance / operations recruitment): the newest listings of three
+    categories, then each posting page for its structured data."""
+    base = "https://www.nisha.co.il"
+    try:
+        ids: dict[str, str] = {}
+        for cat in _NISHA_CATEGORIES:
+            for page in (1, 2, 3):
+                url = f"{base}/job_cat/{cat}/" + (f"page/{page}/" if page > 1 else "")
+                r = requests.get(url, headers=HEADERS, timeout=15)
+                if r.status_code != 200:
+                    break
+                found = re.findall(r'href="https://www\.nisha\.co\.il/job/(\d+)/"', r.text)
+                if not found:
+                    break
+                for i in found:
+                    ids.setdefault(i, cat)
+        ids = dict(list(ids.items())[:150])
+
+        def one(job_id):
+            try:
+                r = requests.get(f"{base}/job/{job_id}/", headers=HEADERS, timeout=15)
+                ps = _jsonld_postings(r.text) if r.status_code == 200 else []
+                return job_id, (ps[0] if ps else None)
+            except Exception:
+                return job_id, None
+
+        out = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            for job_id, p in ex.map(one, list(ids)):
+                if not p:
+                    continue
+                try:
+                    posted = datetime.strptime((p.get("datePosted") or "")[:10], "%d/%m/%Y").strftime("%Y-%m-%d")
+                except ValueError:
+                    posted = (p.get("datePosted") or "")[:10]
+                out.append({
+                    "id": f"ns_{job_id}",
+                    "title": (p.get("title") or "").strip(),
+                    "company": "Nisha",
+                    "location": _posting_location(p),
+                    "source": "Nisha",
+                    "url": f"{base}/job/{job_id}/",
+                    "description": _strip_html(p.get("description") or "")[:3000],
+                    "date": posted,
+                })
+        return out
+    except Exception:
+        return []
 
 
 # ── Aggregator ────────────────────────────────────────────────────────────────
@@ -1663,6 +1814,10 @@ def search_jobs(
         if selected_categories and JUNIOR_FINANCE in selected_categories:
             hm_queries += [t for t in _HIREME_FINANCE_TERMS if t not in hm_queries]
         fetch_tasks.append(lambda: _fetch_hiremetech(tuple(hm_queries)))
+    if "GotFriends" in sources:
+        fetch_tasks.append(_fetch_gotfriends)
+    if "Nisha" in sources:
+        fetch_tasks.append(_fetch_nisha)
     if "Workday" in sources:
         fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
     li_tasks: list = []
@@ -2069,7 +2224,7 @@ _SITE_TYPES = {
     "company": ("אתר קריירה של החברה", "Company career site",
                 {"Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday",
                  "Workable", "BambooHR", "Adam Total", "Amazon", "Career Page"}),
-    "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster", "HireMe"}),
+    "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha"}),
     "network": ("רשת מקצועית", "Professional network", {"LinkedIn"}),
 }
 
@@ -2345,7 +2500,7 @@ def _render_jobs(lang: str):
         sources = st.multiselect(
             "מקורות" if lang == "he" else "Sources",
             ALL_SOURCES,
-            default=ALL_SOURCES,
+            default=DEFAULT_SOURCES,
             label_visibility="collapsed",
         )
 

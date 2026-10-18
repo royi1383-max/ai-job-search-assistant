@@ -134,7 +134,7 @@ def refresh_now() -> int:
         s = load_settings()
         profile = _read(PROFILE_PATH, {})
         queries = js.get_search_queries(s["categories"], s["custom_role"])
-        sources = s["sources"] or js.ALL_SOURCES
+        sources = s["sources"] or js.DEFAULT_SOURCES
         jobs = js.search_jobs(queries, sources, "center", s["exp_level"], s["categories"])
         for j in jobs:
             j["match"] = js.score_job(j, profile)
