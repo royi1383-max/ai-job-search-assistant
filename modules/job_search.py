@@ -104,6 +104,20 @@ def title_city_off_center(title: str) -> bool:
     return bool(_OFF_CENTER_RE.search(t))
 
 
+def job_city_off_center(job: dict) -> bool:
+    """Title names an off-center city, or (when the location field is a spammy list of 3+ cities
+    or empty) the company intro in the description names one: the company's base is where such
+    roles (headquarters functions) usually sit. A single clear location field is trusted."""
+    if title_city_off_center(job.get("title", "")):
+        return True
+    loc = job.get("location") or ""
+    if len([x for x in re.split(r"[,|/]", loc) if x.strip()]) >= 3 or not loc.strip():
+        intro = (job.get("description") or "")[:400].lower()
+        if intro and not any(c in intro for c in CENTER_CITIES) and _OFF_CENTER_RE.search(intro):
+            return True
+    return False
+
+
 def _filter_by_location(jobs: list[dict], location: str) -> list[dict]:
     if not location or location.lower() in ("", "all israel", "all"):
         return jobs
@@ -112,7 +126,7 @@ def _filter_by_location(jobs: list[dict], location: str) -> list[dict]:
     result = []
     for j in jobs:
         job_loc = (j.get("location") or "").lower()
-        if loc_lower == "center" and title_city_off_center(j.get("title", "")):
+        if loc_lower == "center" and job_city_off_center(j):
             continue
         if not job_loc or any(a in job_loc for a in allowed):
             result.append(j)
@@ -2135,7 +2149,7 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
         strict_rel = st.columns(1)[0].checkbox(L("הסתר משרות שלא קשורות לרקע שלי (אלא אם ג'וניור)", "Hide roles unrelated to my background (unless entry-level)"),
                                     value=_profile_ui("strict_relevance", True), key="rf_relevance")
         hide_title_city = st.columns(1)[0].checkbox(
-            L("הסתר משרות שהכותרת שלהן מציינת עיר מחוץ למרכז", "Hide jobs whose title names a city outside the center"),
+            L("הסתר משרות שהכותרת או החברה (במטה) מציינות עיר מחוץ למרכז", "Hide jobs whose title or company base names a city outside the center"),
             value=True, key="rf_titlecity")
         hide_entry = st.columns(1)[0].checkbox(
             L("הסתר משרות סטודנט, התמחות, הזנת נתונים ותיוג", "Hide student, internship, data-entry and labeling roles"),
@@ -2183,7 +2197,7 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
             continue
         if hide_entry and _ENTRY_NOISE.search(j.get("title", "") or ""):
             continue
-        if hide_title_city and title_city_off_center(j.get("title", "")):
+        if hide_title_city and job_city_off_center(j):
             continue
         if only_new and not j.get("_new"):
             continue
