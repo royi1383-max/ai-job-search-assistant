@@ -44,11 +44,26 @@ def _read(path, default):
 
 
 def _write(path, data):
+    """Atomic write that survives Windows file locks (OneDrive sync, a concurrent refresh):
+    unique temp name per writer, retry the replace, and fall back to a direct write."""
     os.makedirs(DATA_DIR, exist_ok=True)
-    tmp = path + ".tmp"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
-    os.replace(tmp, path)
+    for attempt in range(8):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.25 * (attempt + 1))
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
 
 
 def load_settings() -> dict:
