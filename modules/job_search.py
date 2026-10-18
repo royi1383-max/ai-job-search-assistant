@@ -2,6 +2,7 @@ import re
 import json
 import os
 import hashlib
+import time
 import html as _html
 import concurrent.futures
 import requests
@@ -1346,29 +1347,57 @@ def _parse_linkedin_cards(soup, loc: str) -> list[dict]:
     return results
 
 
+_ALL_CATEGORIES = list(ROLE_CATEGORIES)
+LINKEDIN_PAGE = 10                          # LinkedIn's guest endpoint returns 10 postings per page
+LINKEDIN_DEEP = 100                         # per query for the roles we really want
+LINKEDIN_BUDGET_S = 120                     # after this much search time, queries only read their first page
+_LI_DEADLINE = [0.0]
+LINKEDIN_SHALLOW = 30                       # per query for side categories
+# Queries of these categories are searched deep; anything else (finance, product management...) shallow.
+LINKEDIN_DEEP_CATEGORIES = ("💼 Business & Operations", "🧭 Consulting", "📊 Data & Analytics", "🚀 Product & Strategy")
+_LI_SEM = __import__("threading").Semaphore(3)   # LinkedIn throttles bursts; keep few requests in flight
+
+
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
-def _fetch_linkedin(query: str, location: str = "Israel") -> list[dict]:
-    """Fetch up to 75 LinkedIn jobs (3 pages × 25), sorted by date. Local date filter applied later."""
+def _fetch_linkedin(query: str, location: str = "Israel", max_results: int = LINKEDIN_DEEP) -> list[dict]:
+    """Postings of the last 7 days for one query, newest first, up to `max_results`.
+
+    LinkedIn's guest search returns 10 postings per page (the old code assumed 25 and stopped after
+    the first page, so every query contributed only its 10 newest). The time window (f_TPR) makes
+    the list end by itself: a specific query costs a page or two, a broad one goes deeper.
+    A 429 is retried with a pause; when LinkedIn keeps refusing we keep what we have."""
     try:
         from bs4 import BeautifulSoup
         loc = location if location and location.lower() not in ("all israel", "") else "Israel"
         base_url = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-        results = []
-        for start in (0, 25, 50):
-            params = {
-                "keywords": query,
-                "location": loc,
-                "start": start,
-                "count": 25,
-                "sortBy": "DD",    # date descending → freshest first
-            }
-            r = requests.get(base_url, params=params, headers=HEADERS, timeout=12)
-            if r.status_code != 200:
+        results, seen_ids, stale = [], set(), 0
+        for start in range(0, max_results, LINKEDIN_PAGE):
+            params = {"keywords": query, "location": loc, "start": start,
+                      "sortBy": "DD",         # date descending: freshest first
+                      "f_TPR": "r604800"}     # posted in the last 7 days
+            r = None
+            for attempt in range(3):
+                with _LI_SEM:
+                    r = requests.get(base_url, params=params, headers=HEADERS, timeout=12)
+                if r.status_code != 429:
+                    break
+                time.sleep(3 * (attempt + 1))
+            if r is None or r.status_code != 200:
                 break
-            soup = BeautifulSoup(r.text, "html.parser")
-            page = _parse_linkedin_cards(soup, loc)
+            cards = _parse_linkedin_cards(BeautifulSoup(r.text, "html.parser"), loc)
+            if not cards:
+                break
+            page = [j for j in cards if j["id"] not in seen_ids]
+            stale = 0 if page else stale + 1
+            if stale >= 3:                  # LinkedIn sometimes repeats a page; three in a row = the end
+                break
+            seen_ids.update(j["id"] for j in page)
             results.extend(page)
-            if len(page) < 25:
+            # Depth only pays while the pages still hold titles we would keep: the fuzzy tail of a
+            # broad query is mostly unrelated roles. Stop when a page has fewer than 2 such titles
+            # or the search time budget is spent.
+            useful = sum(_matches_categories(j, _ALL_CATEGORIES) for j in page)
+            if useful < 2 or time.time() > _LI_DEADLINE[0]:
                 break
         return results
     except Exception:
@@ -1636,10 +1665,17 @@ def search_jobs(
         fetch_tasks.append(lambda: _fetch_hiremetech(tuple(hm_queries)))
     if "Workday" in sources:
         fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
+    li_tasks: list = []
+    _LI_DEADLINE[0] = time.time() + LINKEDIN_BUDGET_S
     if "LinkedIn" in sources:
-        fetch_tasks += [lambda q=query: _fetch_linkedin(q, li_loc) for query in queries]
-        fetch_tasks += [lambda i=cid, n=name: _fetch_linkedin_company(i, n)
-                        for name, cid in LINKEDIN_COMPANY_IDS.items()]
+        side = {q for c in PRIMARY_QUERIES if c not in LINKEDIN_DEEP_CATEGORIES
+                for q in PRIMARY_QUERIES.get(c, []) + PRIMARY_QUERIES_HE.get(c, [])}
+        deep = {q for c in LINKEDIN_DEEP_CATEGORIES for q in PRIMARY_QUERIES.get(c, []) + PRIMARY_QUERIES_HE.get(c, [])}
+        # a query that only side categories use stays shallow; custom roles and added titles are deep
+        li_tasks += [lambda q=query: _fetch_linkedin(q, li_loc, LINKEDIN_SHALLOW if (q in side and q not in deep) else LINKEDIN_DEEP)
+                     for query in queries]
+        li_tasks += [lambda i=cid, n=name: _fetch_linkedin_company(i, n)
+                     for name, cid in LINKEDIN_COMPANY_IDS.items()]
     if "Workable" in sources:
         fetch_tasks += [lambda q=query: _fetch_workable(q, li_loc) for query in queries]
     if "AllJobs" in sources:
@@ -1654,10 +1690,18 @@ def search_jobs(
         fetch_tasks += [lambda q=query: _fetch_jobmaster(q, alljobs_loc) for query in queries]
 
     results = []
-    if fetch_tasks:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=15) as executor:
+    # LinkedIn runs in its own small pool, in parallel with everything else: its deep paging is
+    # throttled to a few requests at a time and must not hold the 15 workers of the other sources.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as li_pool,             concurrent.futures.ThreadPoolExecutor(max_workers=15) as executor:
+        li_futures = [li_pool.submit(fn) for fn in li_tasks]
+        if fetch_tasks:
             for jobs in executor.map(lambda fn: fn(), fetch_tasks):
                 results.extend(jobs)
+        for fut in li_futures:
+            try:
+                results.extend(fut.result())
+            except Exception:
+                pass
 
     # LinkedIn never got the experience filter (no reliable client-side
     # signal for it) — preserve that distinction from before parallelization.
