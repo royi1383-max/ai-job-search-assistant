@@ -2077,6 +2077,12 @@ _ENTRY_NOISE = re.compile(
     r"student|intern(?:ship)?(?![a-z])|סטודנט|התמחות|data entry|הזנת נתונים|annotat|labell?ing|תיוג|validation|וולידציה|ואלידציה", re.I)
 
 
+# Executive-level titles: not a realistic target at a few years of experience.
+_TOO_SENIOR = re.compile(
+    r"(?<![a-z])(vp|svp|evp|vice president|head of|director|chief|principal|c[eofit]o)(?![a-z])"
+    r"|סמנכ|מנהל(?:ת)? (?:אגף|מחלקה)|ראש (?:אגף|תחום)", re.I)
+
+
 def _visible_categories() -> list[str]:
     wanted = set(_profile_ui("categories", []) or [])
     return [c for c in ROLE_CATEGORIES if c not in _NICHE_CATS or c in wanted]
@@ -2148,6 +2154,9 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
                                 format_func=lambda i: _MAX_YEARS_OPTIONS[i][1 if he else 2])
         strict_rel = st.columns(1)[0].checkbox(L("הסתר משרות שלא קשורות לרקע שלי (אלא אם ג'וניור)", "Hide roles unrelated to my background (unless entry-level)"),
                                     value=_profile_ui("strict_relevance", True), key="rf_relevance")
+        hide_senior = st.columns(1)[0].checkbox(
+            L("הסתר משרות בכירות מדי (דירקטור, סגן נשיא, Head of, Chief)", "Hide executive-level roles (Director, VP, Head of, Chief)"),
+            value=_profile_ui("hide_too_senior", True), key="rf_toosenior")
         hide_title_city = st.columns(1)[0].checkbox(
             L("הסתר משרות שהכותרת או החברה (במטה) מציינות עיר מחוץ למרכז", "Hide jobs whose title or company base names a city outside the center"),
             value=True, key="rf_titlecity")
@@ -2196,6 +2205,8 @@ def _result_filters(jobs: list[dict], lang: str) -> list[dict]:
         if strict_rel and not matching.passes_relevance(j, st.session_state.get("profile", {})):
             continue
         if hide_entry and _ENTRY_NOISE.search(j.get("title", "") or ""):
+            continue
+        if hide_senior and _TOO_SENIOR.search(j.get("title", "") or ""):
             continue
         if hide_title_city and job_city_off_center(j):
             continue

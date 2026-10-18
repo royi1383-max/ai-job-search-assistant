@@ -34,7 +34,7 @@ H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 LI = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
 FAMILIES = ["💼 Business & Operations", "🧭 Consulting", "📅 Project Management", "🚀 Product & Strategy",
             "📊 Data & Analytics", "🧩 Product Management"]
-EXTRA_QUERIES = ["executive business partner", "chief of staff", "head of operations", "strategic projects manager",
+EXTRA_QUERIES = ["executive business partner", "strategic projects", "business operations associate", "strategy and operations analyst",
                  "business operations manager", "operations excellence", "business planning", "program manager",
                  "strategy and operations", "business manager", "commercial operations", "bizops"]
 TODAY = datetime.now().strftime("%Y-%m-%d")

@@ -23,7 +23,7 @@ _CORE = [
 ]
 _ADJACENT = [
     r"operations (manager|coordinator|associate|lead|specialist|analyst)", r"operation(s|al) excellence", r"continuous improvement", r"organi[sz]ation(al)? (and|&) methods", r"org(anization)? ?(&|and) ?methods", r"o&m analyst", r"organi[sz]ational (consultant|development)", r"(operations|process|business|management|strategy) consult", r"consulting (analyst|associate)", r"(^|\s)consultant", r"ארגון ושיטות", r"תפעול", r"אופרציה", r"מצוינות תפעולית", r"מצויינות תפעולית", r"שיפור (מתמיד|תהליכים)", r"ייעול תהליכים", r"פיתוח ארגוני", r"יועץ|יועצת|ייעוץ", 
-    r"(executive )?business partner", r"head of operations", r"business manager", r"שותפ(ה|ים)? עסק", r"אופרציה עסקית",
+    r"(executive )?business partner", r"business manager", r"(strategic|special) projects", r"founders?.?s? office", r"office of the ceo", r"operations associate", r"שותפ(ה|ים)? עסק", r"אופרציה עסקית",
     r"business operations", r"bizops", r"operations analyst", r"strategy (&|and) operations",
     r"strategic (finance|analyst)", r"product operations", r"pricing analyst", r"analytics engineer",
     r"data scientist", r"bi developer", r"data engineer", r"product manager", r"program manager",
@@ -484,7 +484,7 @@ def junior_eligible(job: dict) -> bool:
 
 _RELATED = [
     r"operations (manager|coordinator|associate|lead|specialist|analyst)", r"operation(s|al) excellence", r"continuous improvement", r"organi[sz]ation(al)? (and|&) methods", r"org(anization)? ?(&|and) ?methods", r"o&m analyst", r"organi[sz]ational (consultant|development)", r"(operations|process|business|management|strategy) consult", r"consulting (analyst|associate)", r"(^|\s)consultant", r"ארגון ושיטות", r"תפעול", r"אופרציה", r"מצוינות תפעולית", r"מצויינות תפעולית", r"שיפור (מתמיד|תהליכים)", r"ייעול תהליכים", r"פיתוח ארגוני", r"יועץ|יועצת|ייעוץ", 
-    r"(executive )?business partner", r"head of operations", r"business manager", r"שותפ(ה|ים)? עסק", r"אופרציה עסקית",
+    r"(executive )?business partner", r"business manager", r"(strategic|special) projects", r"founders?.?s? office", r"office of the ceo", r"operations associate", r"שותפ(ה|ים)? עסק", r"אופרציה עסקית",
     r"business operations", r"bizops", r"strategy (&|and) operations", r"strategic analyst", r"product operations",
     r"pricing analyst", r"analytics engineer", r"bi developer", r"מפתח(ת)? bi", r"data scientist", r"commercial analyst",
     r"revenue operations", r"sales operations", r"process (analyst|improvement)", r"industrial engineer",

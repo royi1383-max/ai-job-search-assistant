@@ -47,7 +47,8 @@ ROLE_CATEGORIES = {
         "Data Researcher", "BI Lead", "BI Manager",
     ],
     "💼 Business & Operations": [
-        "Executive Business Partner", "Business Partner", "Head of Operations", "Business Manager", "Strategic Operations Manager",
+        "Executive Business Partner", "Business Partner", "Business Manager", "Strategic Operations Manager",
+        "Business Operations Associate", "Strategy and Operations Analyst", "Strategic Projects Analyst", "Special Projects Analyst", "Founders Office Associate",
         "Operations Manager",
         "Operations Coordinator",
         "Operations Associate",
@@ -163,7 +164,8 @@ PRIMARY_QUERIES = {
                                  "data analyst", "product analyst", "bi analyst",
                                  "junior analyst", "business insights"],
     "💼 Business & Operations": [
-        "executive business partner", "business partner", "head of operations", "business manager", "strategic operations", "business excellence",
+        "executive business partner", "business partner", "business manager", "strategic operations", "business excellence",
+        "business operations associate", "strategy and operations analyst", "strategic projects", "special projects", "founders office",
         "operations manager",
         "organization and methods",
         "continuous improvement",
@@ -171,7 +173,7 @@ PRIMARY_QUERIES = {
                                  "compliance analyst", "supply chain", "trust and safety", "solutions analyst", "people analytics",
                                  "category analyst", "legal operations",
                                  "strategy manager", "business operations", "bizops",
-                                 "operational excellence", "chief of staff", "process improvement"],
+                                 "operational excellence", "process improvement"],
     "🧩 Product Management":    ["product manager", "associate product manager", "data product manager",
                                  "junior product manager", "product owner"],
     "🚀 Product & Strategy":    ["product analyst", "product operations", "monetization analyst"],
@@ -198,7 +200,7 @@ PRIMARY_QUERIES = {
 PRIMARY_QUERIES_HE = {
     "📊 Data & Analytics":     ["אנליסט נתונים", "דאטה אנליסט", "אנליסט BI", "מנתח נתונים", "אנליסט"],
     "💼 Business & Operations": [
-        "אופרציה עסקית", "שותף עסקי", "מנהל אופרציה",
+        "אופרציה עסקית", "שותף עסקי", "מנהל אופרציה", "פרויקטים אסטרטגיים", "אנליסט אסטרטגיה ותפעול",
         "ארגון ושיטות",
         "מנהל תפעול",
         "רכז תפעול",
@@ -248,7 +250,8 @@ MATCH_KEYWORDS = {
         "decision science", "decision scientist", "kpi",
     ],
     "💼 Business & Operations": [
-        "business partner", "executive business partner", "head of operations", "business manager", "strategic operations", "strategy and operations", "operations lead", "commercial operations",
+        "business partner", "executive business partner", "business manager", "strategic operations", "strategy and operations", "operations lead", "commercial operations",
+        "business operations associate", "strategic projects", "special projects", "founders office", "founder's office", "operations associate",
         "operations manager",
         "operations coordinator",
         "operations associate",
@@ -298,7 +301,7 @@ MATCH_KEYWORDS = {
         # Industrial Engineering & Management.
         "business ops", "operations excellence", "process excellence", "business excellence",
         "continuous improvement", "lean six sigma", "six sigma", "process optimization",
-        "process optimisation", "chief of staff", "ceo office", "office of the ceo",
+        "process optimisation", "ceo office", "office of the ceo",
         "business planning", "planning analyst", "performance management",
         "program operations", "operations program", "strategic operations",
         "transformation manager", "transformation program", "special projects",
@@ -388,7 +391,7 @@ MATCH_KEYWORDS_HE = {
         "מפתח BI", "מפתחת BI",
     ],
     "💼 Business & Operations": [
-        "אופרציה עסקית", "שותף עסקי", "שותפה עסקית", "מנהל אופרציה", "מנהלת אופרציה",
+        "אופרציה עסקית", "שותף עסקי", "שותפה עסקית", "מנהל אופרציה", "מנהלת אופרציה", "פרויקטים אסטרטגיים", "אסטרטגיה ותפעול",
         "ארגון ושיטות",
         "אנליסט ארגון ושיטות",
         "מנהל תפעול",
