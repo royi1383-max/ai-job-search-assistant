@@ -862,8 +862,40 @@ _ALLJOBS_CITY_IDS = {
 _ALLJOBS_CENTER_IDS = "779,789,780,782,712,786,783"
 
 
-@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
-def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = "") -> list[dict]:
+# Broad queries are read deep (their result lists run to hundreds); the many specific ones, whose
+# results the broad ones already contain, only read their first postings.
+BOARD_DEEP_QUERIES = {
+    "אנליסט", "אנליסט נתונים", "דאטה אנליסט", "אנליסט עסקי", "אנליסט תפעולי", "אנליסט BI", "מנהל תפעול", "רכז תפעול",
+    "תפעול עסקי", "ארגון ושיטות", "אופרציה", "יועץ ארגוני", "יועץ ניהולי", "analyst", "data analyst", "business analyst",
+    "operations", "operations manager", "business operations", "bi analyst", "product analyst", "business partner",
+}
+ALLJOBS_SHALLOW_PAGES = 1                   # 30 postings
+DRUSHIM_SHALLOW_PAGES = 3                   # 30 postings (the old HTML read gave 25)
+ALLJOBS_DEEP_PAGES = 8                      # AllJobs: 30 postings per page
+DRUSHIM_DEEP_PAGES = 12                     # Drushim: 10 postings per page
+
+
+def _deep_pages(fetch_page, max_pages: int, min_pages: int = 1) -> list[dict]:
+    """Read a board page after page (fetch_page(n) -> list of job dicts, [] at the end).
+
+    Depth only pays while pages still hold titles we would keep, so it stops when a page has
+    fewer than 2 such titles, when it adds nothing new, or when the search time budget
+    (shared with LinkedIn) is spent. The first page is always read."""
+    results, seen = [], set()
+    for n in range(1, max_pages + 1):
+        page = fetch_page(n)
+        new = [j for j in (page or []) if j["id"] not in seen]
+        if not new:
+            break
+        seen.update(j["id"] for j in new)
+        results.extend(new)
+        if n >= min_pages and (sum(_matches_categories(j, _ALL_CATEGORIES) for j in new) < 2
+                               or time.time() > _LI_DEADLINE[0]):
+            break
+    return results
+
+
+def _alljobs_page(query: str, location: str, exp_code: str, page_no: int) -> list[dict]:
     try:
         from bs4 import BeautifulSoup
         q = requests.utils.quote(query)
@@ -874,7 +906,7 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
             city_ids = _ALLJOBS_CITY_IDS.get(loc_key, "")
         url = (
             "https://www.alljobs.co.il/SearchResultsGuest.aspx"
-            f"?page=1&position=&type=&source=&duration=&region=&freetxt={q}&city={city_ids}"
+            f"?page={page_no}&position=&type=&source=&duration=&region=&freetxt={q}&city={city_ids}"
         )
         r = requests.get(url, headers=HEADERS, timeout=10)
         if r.status_code != 200:
@@ -883,7 +915,7 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
         results = []
         # Site redesign (2026-08): old .cjob-content markup replaced by .job-box.
         # Highlighted/VIP listings use "-title-highlight", regular ones "-title".
-        for card in soup.select(".job-box")[:25]:
+        for card in soup.select(".job-box"):
             title_el = card.select_one(
                 ".job-content-top-title-highlight h2, .job-content-top-title h2"
             )
@@ -925,6 +957,11 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
         return results
     except Exception:
         return []
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = "", max_pages: int = ALLJOBS_DEEP_PAGES) -> list[dict]:
+    return _deep_pages(lambda n: _alljobs_page(query, location, exp_code, n), max_pages)
 
 
 # ── Workday public CXS API ────────────────────────────────────────────────────
@@ -1205,81 +1242,51 @@ def _fetch_bamboohr(slug: str) -> list[dict]:
 
 # ── Drushim scraper ───────────────────────────────────────────────────────────
 
-@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
-def _fetch_drushim(query: str, location: str = "", exp_code: str = "0") -> list[dict]:
-    """Fetch jobs from Drushim (tested 2026-07). Site migrated to a Vue/Nuxt SPA
-    with a path-based search URL (`/jobs/search/{query}/`) — the old
-    `?q=`/`?city=` query-param scheme now 404s server-side and silently
-    returns 0 jobs. No location param is sent server-side (Drushim now
-    requires an opaque geolexid per city instead of a plain name); city
-    narrowing is left to the existing client-side _filter_by_location()
-    post-filter in search_jobs(), which already runs for every source.
-    """
+def _drushim_page(query: str, page_no: int) -> list[dict]:
+    """One page (10 postings) of Drushim's own JSON search API. Unlike the server-rendered HTML,
+    which ignores the page number and trims descriptions, the API pages properly and returns the
+    full description and requirements (so required years can be read), the real posting date and
+    the exact cities. Nationwide: city narrowing is the client-side _filter_by_location()."""
     try:
-        from bs4 import BeautifulSoup
-        base = "https://www.drushim.co.il"
-        q = requests.utils.quote(query, safe="")
-        url = f"{base}/jobs/search/{q}/?ssaen=1"
-        r = requests.get(url, headers=HEADERS, timeout=10)
+        r = requests.get(
+            "https://webapi.drushim.co.il/api/jobs/search",
+            params={"searchTerm": query, "page": page_no},
+            headers={**HEADERS, "Accept": "application/json", "Origin": "https://www.drushim.co.il",
+                     "Referer": "https://www.drushim.co.il/"},
+            timeout=12)
         if r.status_code != 200:
             return []
-        soup = BeautifulSoup(r.text, "html.parser")
-        results = []
-
-        # 2026-10 redesign: cards are now <article data-nagish="job-card-item">
-        # with hashed CSS-module class names (job-card-module-scss-module__xxxx__card),
-        # so the old .job-item / .job-url selectors match nothing and every search
-        # silently returned 0 jobs. `data-nagish` is Drushim's accessibility hook and is
-        # far more stable than the hashed classes; where a field has no data attribute
-        # we match on the class *prefix* only. Old selectors are kept as a fallback.
-        cards = soup.select('article[data-nagish="job-card-item"]') or soup.select(".job-item")
-        for card in cards[:25]:
-            title_el = (card.select_one('[data-nagish="job-card-title"]')
-                        or card.select_one(".job-url"))
-            logo_el = card.select_one('[data-nagish="job-card-company-logo-image"]')
-            company_el = card.select_one(".job-details-top span.font-weight-medium")
-            meta_rows = card.select('[class*="job-card-meta-module-scss-module"][class*="__row"]')
-            loc_el = card.select_one(".job-details-sub .ml-2")
-            date_el = card.select_one("span.display-18.inline-flex")
-            href_el = (card.select_one('[data-nagish="job-card-details-link"]')
-                       or card.select_one("a[href^='/job/']"))
-            desc_el = card.select_one(".job-intro p") or card.find("p")
-
-            if not title_el:
+        out = []
+        data = r.json()
+        # multi-word searches ("ארגון ושיטות") come back in ExtentionResultList instead
+        for it in data.get("ResultList") or data.get("ExtentionResultList") or []:
+            jc, info = it.get("JobContent") or {}, it.get("JobInfo") or {}
+            title = (jc.get("Name") or jc.get("FullName") or "").strip()
+            href = info.get("Link") or ""
+            if not title or not href:
                 continue
-            href = href_el.get("href", "") if href_el else ""
-            full_url = (base + href) if href.startswith("/") else href
-            loc_raw = loc_el.get_text(strip=True) if loc_el else ""
-            if not loc_raw and meta_rows:
-                # first meta row = city; multi-city jobs list every city in a
-                # tooltip — read those items instead of the "מספר מקומות" label
-                items = meta_rows[0].select('[class*="job-card-meta-tooltip"][class*="__item"]')
-                loc_raw = ("|".join(i.get_text(" ", strip=True) for i in items)
-                           if items else meta_rows[0].get_text(" ", strip=True))
-            company_name = company_el.get_text(strip=True) if company_el else ""
-            if not company_name and logo_el is not None:
-                company_name = re.sub(r"^לוגו של\s*", "", (logo_el.get("alt") or "").strip())
-            date_text = date_el.get_text(strip=True) if date_el else ""
-            if not date_text and len(meta_rows) >= 3:
-                date_text = meta_rows[-1].get_text(strip=True)        # last meta row = "לפני N שעות"
-            # Drushim shows multi-branch jobs as pipe-separated cities (e.g.
-            # "חיפה|ראשון לציון|תל אביב יפו"). A lone "|" left in the string
-            # gets misread as Markdown table syntax by st.markdown, breaking
-            # the job-card HTML — join with a comma instead.
-            loc_text = ", ".join(p.strip() for p in loc_raw.split("|") if p.strip())
-            results.append({
-                "id": f"dr_{_stable_hash(title_el.get_text(strip=True) + href)}",
-                "title": title_el.get_text(strip=True),
-                "company": company_name,
-                "location": loc_text or location,
+            cities = [a.get("City", "").strip() for a in jc.get("Addresses") or [] if a.get("City")]
+            where = cities or [x.get("NameInHebrew", "") for x in jc.get("Regions") or []]
+            company = ((it.get("Company") or {}).get("CompanyDisplayName") or "").strip()
+            text = _strip_html(" ".join(filter(None, [jc.get("Description"), jc.get("Requirements")])))
+            out.append({
+                "id": f"dr_{_stable_hash(title + href)}",
+                "title": title,
+                "company": company,
+                "location": ", ".join(dict.fromkeys(w for w in where if w)),
                 "source": "Drushim",
-                "url": full_url or url,
-                "description": desc_el.get_text(strip=True)[:300] if desc_el else "",
-                "date": _parse_date_str(date_text),
+                "url": "https://www.drushim.co.il" + href,
+                "description": text[:3000],
+                "date": (info.get("Date") or "")[:10],
             })
-        return results
+        return out
     except Exception:
         return []
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_drushim(query: str, location: str = "", exp_code: str = "0", max_pages: int = DRUSHIM_DEEP_PAGES) -> list[dict]:
+    return _deep_pages(lambda n: _drushim_page(query, n), max_pages, min_pages=min(max_pages, 3))
 
 
 # ── JobMaster scraper ─────────────────────────────────────────────────────────
@@ -1360,6 +1367,7 @@ def _parse_linkedin_cards(soup, loc: str) -> list[dict]:
 
 
 _ALL_CATEGORIES = list(ROLE_CATEGORIES)
+
 LINKEDIN_PAGE = 10                          # LinkedIn's guest endpoint returns 10 postings per page
 LINKEDIN_DEEP = 100                         # per query for the roles we really want
 LINKEDIN_BUDGET_S = 120                     # after this much search time, queries only read their first page
@@ -1822,25 +1830,31 @@ def search_jobs(
         fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
     li_tasks: list = []
     _LI_DEADLINE[0] = time.time() + LINKEDIN_BUDGET_S
+    # A query that only side categories use stays shallow; custom roles and added titles are deep.
+    side = {q for c in PRIMARY_QUERIES if c not in LINKEDIN_DEEP_CATEGORIES
+            for q in PRIMARY_QUERIES.get(c, []) + PRIMARY_QUERIES_HE.get(c, [])}
+    deep = {q for c in LINKEDIN_DEEP_CATEGORIES for q in PRIMARY_QUERIES.get(c, []) + PRIMARY_QUERIES_HE.get(c, [])}
+    is_side = lambda q: q in side and q not in deep
+    known_queries = {q for c in PRIMARY_QUERIES for q in PRIMARY_QUERIES.get(c, []) + PRIMARY_QUERIES_HE.get(c, [])}
+    # custom roles and hand-added titles are not in the config lists: those are read deep too
+    board_deep = lambda q: q in BOARD_DEEP_QUERIES or q not in known_queries
     if "LinkedIn" in sources:
-        side = {q for c in PRIMARY_QUERIES if c not in LINKEDIN_DEEP_CATEGORIES
-                for q in PRIMARY_QUERIES.get(c, []) + PRIMARY_QUERIES_HE.get(c, [])}
-        deep = {q for c in LINKEDIN_DEEP_CATEGORIES for q in PRIMARY_QUERIES.get(c, []) + PRIMARY_QUERIES_HE.get(c, [])}
-        # a query that only side categories use stays shallow; custom roles and added titles are deep
-        li_tasks += [lambda q=query: _fetch_linkedin(q, li_loc, LINKEDIN_SHALLOW if (q in side and q not in deep) else LINKEDIN_DEEP)
+        li_tasks += [lambda q=query: _fetch_linkedin(q, li_loc, LINKEDIN_SHALLOW if is_side(q) else LINKEDIN_DEEP)
                      for query in queries]
         li_tasks += [lambda i=cid, n=name: _fetch_linkedin_company(i, n)
                      for name, cid in LINKEDIN_COMPANY_IDS.items()]
     if "Workable" in sources:
         fetch_tasks += [lambda q=query: _fetch_workable(q, li_loc) for query in queries]
     if "AllJobs" in sources:
-        fetch_tasks += [lambda q=query: _fetch_alljobs(q, alljobs_loc, alljobs_exp) for query in queries]
+        fetch_tasks += [lambda q=query: _fetch_alljobs(q, alljobs_loc, alljobs_exp, ALLJOBS_DEEP_PAGES if board_deep(q) else ALLJOBS_SHALLOW_PAGES)
+                        for query in queries]
     if "Adam Total" in sources:
         fetch_tasks += [lambda tok=token, co=company: _fetch_adamtotal(tok, co) for token, company in ADAMTOTAL_BOARDS]
     if "BambooHR" in sources:
         fetch_tasks += [lambda b=board: _fetch_bamboohr(b) for board in BAMBOOHR_BOARDS]
     if "Drushim" in sources:
-        fetch_tasks += [lambda q=query: _fetch_drushim(q, drushim_loc, drushim_exp) for query in queries]
+        fetch_tasks += [lambda q=query: _fetch_drushim(q, drushim_loc, drushim_exp, DRUSHIM_DEEP_PAGES if board_deep(q) else DRUSHIM_SHALLOW_PAGES)
+                        for query in queries]
     if "JobMaster" in sources:
         fetch_tasks += [lambda q=query: _fetch_jobmaster(q, alljobs_loc) for query in queries]
 
