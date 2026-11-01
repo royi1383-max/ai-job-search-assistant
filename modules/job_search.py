@@ -1145,6 +1145,10 @@ def _fetch_getro(network_id: int, board_name: str) -> list[dict]:
         if not title or not org or j.get("id") in seen:
             continue
         seen.add(j.get("id"))
+        # Team8 lists its portfolio's jobs under its own name; the real company is in the URL slug
+        m = re.match(r"https?://team8\.vc/career/([^/]+)/", j.get("url") or "")
+        if m:
+            org = " ".join(w.upper() if w in ("ai", "ox") else w.capitalize() for w in m.group(1).split("-"))
         ts = j.get("created_at")
         results.append({
             "id": f"getro_{j['id']}",
