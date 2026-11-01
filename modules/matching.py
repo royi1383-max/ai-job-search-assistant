@@ -312,14 +312,15 @@ REASONS = {
     "too_senior": ("בכיר מדי / דורש יותר מדי ניסיון", "Too senior / asks for too much experience"),
     "too_junior": ("זוטר מדי", "Too junior"),
     "field": ("התחום או הענף לא מעניין אותי", "The industry doesn't interest me"),
+    "keyword_only": ("מתאים למילת מפתח (ייעוץ, ניתוח...) אבל לא לתחום שרלוונטי לי", "Matches a keyword (consulting, analysis...) but not a field I want"),
     "company": ("לא רוצה את החברה הזו", "I don't want this company"),
     "other": ("אחר", "Other"),
 }
-_REASON_MIN = {"construction": 2, "activity": 2, "field": 2}   # same-word reports before a title word is penalised
+_REASON_MIN = {"construction": 2, "activity": 2, "field": 2, "keyword_only": 2}   # same-word reports before a title word is penalised
 _REASON_PENALTY = 0.45
 # Reasons that are about the title's topic; the others (location, company, seniority) say
 # nothing about its words and must not teach them.
-_TITLE_REASONS = {None, "", "other", "activity", "construction", "field"}
+_TITLE_REASONS = {None, "", "other", "activity", "construction", "field", "keyword_only"}
 # Role words are what the candidate DOES want ("project", "operations"...), so they never
 # become part of what a report teaches; only the domain words around them do.
 _ROLE_WORDS = {

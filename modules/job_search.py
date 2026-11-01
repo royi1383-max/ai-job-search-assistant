@@ -43,6 +43,8 @@ SOURCE_COLORS = {
     "JobMaster":  "#d946ef",
     "GotFriends": "#0ea5e9",
     "Nisha":      "#14b8a6",
+    "IAI":        "#1d4ed8",
+    "VC Portfolio": "#be185d",
     "Comeet":     "#f97316",
     "Ashby":      "#7c3aed",
     "Workday":    "#0073e6",
@@ -220,7 +222,7 @@ def _save_first_seen(data: dict) -> None:
 
 _SOURCE_PRIORITY = {name: i for i, name in enumerate([
     "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable",
-    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn", "HireMe", "GotFriends", "Nisha",
+    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn", "HireMe", "GotFriends", "Nisha", "IAI", "VC Portfolio",
 ])}
 
 
@@ -970,7 +972,13 @@ def _fetch_alljobs(query: str, location: str = "תל אביב", exp_code: str = 
 # config.ISRAELI_COMPANIES entries tagged `"workday": (tenant, wd, site)` are
 # merged in by _merge_config_boards. Postings carry no description in the list
 # response, so matching relies on the title alone.
-WORKDAY_BOARDS: list[tuple] = []
+# (tenant, wd, site, company); the rest come from the company directory in config.py.
+# Found by probing multinationals with Israeli sites (2026-11): each returned Israel-located postings.
+WORKDAY_BOARDS: list[tuple] = [
+    ("amat", "1", "External", "Applied Materials"),
+    ("hp", "5", "ExternalCareerSite", "HP"),
+    ("micron", "1", "External", "Micron"),
+]
 _WORKDAY_PAGE = 20          # server-side max page size
 _WORKDAY_MAX_PAGES = 5
 
@@ -1022,6 +1030,7 @@ def _fetch_workday(tenant: str, wd: str, site: str, company: str) -> list[dict]:
 ADAMTOTAL_BOARDS = [
     ("6675d401-0dee-428a-a776-5d41885d16b0-harel", "Harel Insurance and Finance Group"),
     ("4fiBEcF763Em2UKTVQ4OPb1hiX9SxJtoMHssWX", "CBC Israel (Coca-Cola)"),
+    ("6C91E014-E0F6-4DE7-8270-E235245BD569", "Migdal Insurance"),
 ]
 
 
@@ -1067,6 +1076,87 @@ def _fetch_adamtotal(token: str, company_name: str) -> list[dict]:
         return results
     except Exception:
         return []
+
+
+# ── Israel Aerospace Industries (jobs.iai.co.il) ──────────────────────────────
+# A WordPress/Vue page that loads its whole board from one static JSON file
+# (~500 postings, mostly engineering; the category filter keeps the rest out).
+IAI_JOBS_URL = "https://jobs.iai.co.il/wp-content/themes/tyco-wp/assets/json/jobs.json"
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_iai() -> list[dict]:
+    try:
+        r = requests.get(IAI_JOBS_URL, headers=HEADERS, timeout=20)
+        if r.status_code != 200:
+            return []
+        results = []
+        for j in r.json():
+            title = (j.get("tl") or "").strip()
+            if not title or not j.get("id"):
+                continue
+            results.append({
+                "id": f"iai_{j['id']}",
+                "title": title,
+                "company": "Israel Aerospace Industries",
+                "location": (j.get("ct") or "").strip(),
+                "source": "IAI",
+                "url": f"https://jobs.iai.co.il/job/{j['id']}",
+                "description": (j.get("dc") or "").strip(),
+                "date": "",  # board exposes no posted date
+            })
+        return results
+    except Exception:
+        return []
+
+
+# ── VC portfolio job boards (Getro) ───────────────────────────────────────────
+# Many Israeli VCs publish one job board for their whole portfolio on Getro. Its search API is
+# public (20 jobs per page); the Israel filter keeps the read short. The apply link goes to
+# the portfolio company's own ATS, and the list has no description, so skills stand in for it.
+GETRO_BOARDS = [
+    (10949, "Israel VC Forum"),     # israelvcforum.getro.com: all member VCs together
+    (238, "Vertex Ventures Israel"),
+    (190, "TLV Partners"),
+]
+_GETRO_MAX_PAGES = 80
+
+
+@st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
+def _fetch_getro(network_id: int, board_name: str) -> list[dict]:
+    api = f"https://api.getro.com/api/v2/collections/{network_id}/search/jobs"
+    headers = {**HEADERS, "Accept": "application/json", "Content-Type": "application/json"}
+
+    def page(p: int) -> list[dict]:
+        body = {"hitsPerPage": 20, "page": p, "query": "", "filters": {"searchable_locations": ["Israel"]}}
+        try:
+            r = requests.post(api, json=body, headers=headers, timeout=20)
+            return r.json().get("results", {}).get("jobs", []) if r.status_code == 200 else []
+        except Exception:
+            return []
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as ex:
+        pages = list(ex.map(page, range(_GETRO_MAX_PAGES)))
+    results, seen = [], set()
+    for j in (x for p in pages for x in p):
+        title = (j.get("title") or "").strip()
+        org = (j.get("organization") or {}).get("name", "")
+        if not title or not org or j.get("id") in seen:
+            continue
+        seen.add(j.get("id"))
+        ts = j.get("created_at")
+        results.append({
+            "id": f"getro_{j['id']}",
+            "title": title,
+            "company": org,
+            "location": ", ".join(j.get("locations") or []),
+            "source": "VC Portfolio",
+            "url": j.get("url") or "",
+            "description": ", ".join(j.get("skills") or []),
+            "date": datetime.fromtimestamp(ts).strftime("%Y-%m-%d") if isinstance(ts, (int, float)) else "",
+        })
+    return results
 
 
 # ── BambooHR public API ───────────────────────────────────────────────────────
@@ -1546,11 +1636,29 @@ def _fetch_hiremetech(queries: tuple) -> list[dict]:
     return out
 
 
+# Per-company LinkedIn reads only pay off for employers we cannot read directly and whose
+# sector fits the candidate (finance, consulting, corporate/business roles). Employers with
+# their own ATS board are fetched there, and tech-startup / security / adtech / gaming
+# sectors are mostly engineering roles, so they are left out to keep the search short.
+LINKEDIN_COMPANY_SECTORS = (
+    "Investment Houses", "Capital Markets", "Banks & Insurance", "FinTech", "Consulting",
+    "Established Tech", "Global Tech Hubs", "Telecom", "Retail & FMCG", "Pharma & MedTech",
+    "Industrial", "InsurTech", "Logistics", "Mobility", "Climate", "Space", "VC & Private Equity",
+)
+_DIRECT_BOARD_KEYS = ("greenhouse", "lever", "comeet", "ashby", "workday", "smartrecruiters", "bamboohr")
+
+
 def _load_linkedin_company_ids() -> dict[str, str]:
-    """{company name: LinkedIn numeric id}, produced by tools/discover_linkedin_ids.py."""
+    """{company name: LinkedIn numeric id}, produced by tools/discover_linkedin_ids.py,
+    narrowed to employers in LINKEDIN_COMPANY_SECTORS that have no direct board."""
     try:
         with open(os.path.join(DATA_DIR, "linkedin_company_ids.json"), encoding="utf-8") as f:
-            return {name: v["id"] for name, v in json.load(f).items()}
+            ids = {name: v["id"] for name, v in json.load(f).items()}
+        from config import ISRAELI_COMPANIES
+        keep = {c["name"] for sector, cos in ISRAELI_COMPANIES.items()
+                if any(s in sector for s in LINKEDIN_COMPANY_SECTORS)
+                for c in cos if not any(c.get(k) for k in _DIRECT_BOARD_KEYS)}
+        return {n: i for n, i in ids.items() if n in keep}
     except Exception:
         return {}
 
@@ -1626,7 +1734,7 @@ def _fetch_workable(query: str, location: str = "Israel") -> list[dict]:
         return []
 
 
-ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha"]
+ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha", "IAI", "VC Portfolio"]
 # Nisha is selectable but off by default: its listings are mostly controller / engineering roles.
 DEFAULT_SOURCES = [x for x in ALL_SOURCES if x != "Nisha"]
 
@@ -1850,6 +1958,10 @@ def search_jobs(
                         for query in queries]
     if "Adam Total" in sources:
         fetch_tasks += [lambda tok=token, co=company: _fetch_adamtotal(tok, co) for token, company in ADAMTOTAL_BOARDS]
+    if "IAI" in sources:
+        fetch_tasks.append(_fetch_iai)
+    if "VC Portfolio" in sources:
+        fetch_tasks += [lambda i=i, n=n: _fetch_getro(i, n) for i, n in GETRO_BOARDS]
     if "BambooHR" in sources:
         fetch_tasks += [lambda b=board: _fetch_bamboohr(b) for board in BAMBOOHR_BOARDS]
     if "Drushim" in sources:
@@ -2237,9 +2349,9 @@ def render(lang: str):
 _SITE_TYPES = {
     "company": ("אתר קריירה של החברה", "Company career site",
                 {"Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday",
-                 "Workable", "BambooHR", "Adam Total", "Amazon", "Career Page"}),
+                 "Workable", "BambooHR", "Adam Total", "Amazon", "Career Page", "IAI"}),
     "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha"}),
-    "network": ("רשת מקצועית", "Professional network", {"LinkedIn"}),
+    "network": ("רשת מקצועית", "Professional network", {"LinkedIn", "VC Portfolio"}),
 }
 
 _FS_OPTIONS = [(None, "הכל", "Any"), (0, "היום", "Today"),

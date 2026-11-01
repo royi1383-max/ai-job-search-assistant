@@ -270,5 +270,761 @@
  "SpacePharma": {
   "id": "10408185",
   "slug": "spacepharma"
+ },
+ "IBI Investment House": {
+  "id": "162628",
+  "slug": "ibi"
+ },
+ "Analyst Investment House": {
+  "id": "4974714",
+  "slug": "analyst"
+ },
+ "Psagot Investment House": {
+  "id": "3264858",
+  "slug": "psagot-investment-house"
+ },
+ "More Investment House": {
+  "id": "10046039",
+  "slug": "more-investment-house"
+ },
+ "Ayalon Investment House": {
+  "id": "90870310",
+  "slug": "ayalon-investment-house"
+ },
+ "Tamir Fishman": {
+  "id": "35380",
+  "slug": "tamir-fishman"
+ },
+ "Leumi Partners": {
+  "id": "2878647",
+  "slug": "leumi-partners"
+ },
+ "Discount Capital": {
+  "id": "1739171",
+  "slug": "discount-capital"
+ },
+ "Barak Capital": {
+  "id": "1639230",
+  "slug": "barak"
+ },
+ "Oppenheimer Israel": {
+  "id": "94079",
+  "slug": "oppenheimer"
+ },
+ "Giza Singer Even": {
+  "id": "302202",
+  "slug": "giza-singer-even"
+ },
+ "Leader Capital Markets": {
+  "id": "907296",
+  "slug": "leadercapitalmarkets"
+ },
+ "Bank Leumi": {
+  "id": "6886",
+  "slug": "bank-leumi"
+ },
+ "Bank Hapoalim": {
+  "id": "7919",
+  "slug": "bank-hapoalim"
+ },
+ "Mizrahi-Tefahot Bank": {
+  "id": "92665",
+  "slug": "mizrahi-tefahot-bank"
+ },
+ "First International Bank": {
+  "id": "54991",
+  "slug": "first-international-bank"
+ },
+ "Isracard": {
+  "id": "31995",
+  "slug": "isracard"
+ },
+ "Fundbox": {
+  "id": "2933801",
+  "slug": "fundbox"
+ },
+ "BlueVine": {
+  "id": "4989275",
+  "slug": "bluevine"
+ },
+ "The Phoenix": {
+  "id": "795900",
+  "slug": "phoenix"
+ },
+ "Harel Insurance": {
+  "id": "63678",
+  "slug": "harel-insurance"
+ },
+ "Clal Insurance": {
+  "id": "73769",
+  "slug": "clal-insurance"
+ },
+ "WeSure Global": {
+  "id": "18016835",
+  "slug": "wesure"
+ },
+ "Lendbuzz": {
+  "id": "10243846",
+  "slug": "lendbuzz"
+ },
+ "Max": {
+  "id": "1388941",
+  "slug": "max"
+ },
+ "eToro": {
+  "id": "167277",
+  "slug": "etoro"
+ },
+ "Payoneer": {
+  "id": "56101",
+  "slug": "payoneer"
+ },
+ "Tipalti": {
+  "id": "1770643",
+  "slug": "tipalti"
+ },
+ "Pagaya": {
+  "id": "17930214",
+  "slug": "pagaya"
+ },
+ "DataRails": {
+  "id": "10519133",
+  "slug": "datarails"
+ },
+ "Liquidity Group": {
+  "id": "18225843",
+  "slug": "liquidity"
+ },
+ "Personetics": {
+  "id": "1844976",
+  "slug": "personetics"
+ },
+ "FundGuard": {
+  "id": "33262287",
+  "slug": "fundguard"
+ },
+ "Mesh (Mesh Payments)": {
+  "id": "27251176",
+  "slug": "meshpayments"
+ },
+ "Leverate": {
+  "id": "973860",
+  "slug": "leverate"
+ },
+ "Sunbit": {
+  "id": "7932639",
+  "slug": "sunbit"
+ },
+ "Trullion": {
+  "id": "35707306",
+  "slug": "trullion"
+ },
+ "Unit": {
+  "id": "61425",
+  "slug": "unit"
+ },
+ "Appcharge": {
+  "id": "91048198",
+  "slug": "appcharge"
+ },
+ "nSure.ai": {
+  "id": "30160132",
+  "slug": "nsureai"
+ },
+ "BioCatch": {
+  "id": "2689103",
+  "slug": "biocatch"
+ },
+ "ChargeAfter": {
+  "id": "18014047",
+  "slug": "chargeafter"
+ },
+ "Bridgewise": {
+  "id": "43199001",
+  "slug": "bridgewise"
+ },
+ "PayKey": {
+  "id": "10358153",
+  "slug": "paykey"
+ },
+ "Nuvei (formerly SafeCharge)": {
+  "id": "18869693",
+  "slug": "nuvei"
+ },
+ "Ballerine": {
+  "id": "23653663",
+  "slug": "ballerine"
+ },
+ "Accenture Israel": {
+  "id": "1033",
+  "slug": "accenture"
+ },
+ "Boston Consulting Group Israel": {
+  "id": "76955534",
+  "slug": "boston-consulting"
+ },
+ "Bain & Company Israel": {
+  "id": "960923",
+  "slug": "bain"
+ },
+ "Deloitte Israel": {
+  "id": "1038",
+  "slug": "deloitte"
+ },
+ "PwC Israel": {
+  "id": "1044",
+  "slug": "pwc"
+ },
+ "KPMG Israel": {
+  "id": "2525300",
+  "slug": "kpmg"
+ },
+ "Tefen Management Consulting": {
+  "id": "10207",
+  "slug": "tefen"
+ },
+ "Akeyless": {
+  "id": "33238033",
+  "slug": "akeyless"
+ },
+ "Coro": {
+  "id": "3078793",
+  "slug": "coro"
+ },
+ "Astrix Security": {
+  "id": "78319864",
+  "slug": "astrix-security"
+ },
+ "Cyabra": {
+  "id": "18135073",
+  "slug": "cyabra"
+ },
+ "Komodor": {
+  "id": "9404161",
+  "slug": "komodor"
+ },
+ "groundcover": {
+  "id": "9850951",
+  "slug": "groundcover"
+ },
+ "Wing Security": {
+  "id": "18720223",
+  "slug": "wing"
+ },
+ "Firefly": {
+  "id": "304614",
+  "slug": "firefly"
+ },
+ "Cyolo": {
+  "id": "26244228",
+  "slug": "cyolo"
+ },
+ "Claroty": {
+  "id": "12898104",
+  "slug": "claroty"
+ },
+ "Nift": {
+  "id": "206882",
+  "slug": "nift"
+ },
+ "Scopely": {
+  "id": "2057437",
+  "slug": "scopely"
+ },
+ "Lemonade": {
+  "id": "63890",
+  "slug": "lemonade"
+ },
+ "HoneyBook": {
+  "id": "2527444",
+  "slug": "honeybook"
+ },
+ "Monday.com": {
+  "id": "18664680",
+  "slug": "monday-com"
+ },
+ "Wiz": {
+  "id": "605622",
+  "slug": "wiz"
+ },
+ "Moon Active": {
+  "id": "3229376",
+  "slug": "moon-active"
+ },
+ "Nanit": {
+  "id": "10082872",
+  "slug": "nanit"
+ },
+ "Snappy": {
+  "id": "641512",
+  "slug": "snappy"
+ },
+ "Cyera": {
+  "id": "46817148",
+  "slug": "cyera"
+ },
+ "Yotpo": {
+  "id": "1515446",
+  "slug": "yotpo"
+ },
+ "Taboola": {
+  "id": "128707",
+  "slug": "taboola"
+ },
+ "Riskified": {
+  "id": "2821604",
+  "slug": "riskified"
+ },
+ "Melio": {
+  "id": "17961910",
+  "slug": "melio"
+ },
+ "Connecteam": {
+  "id": "10591384",
+  "slug": "connecteam"
+ },
+ "Similarweb": {
+  "id": "429838",
+  "slug": "similarweb"
+ },
+ "IronSource": {
+  "id": "2657359",
+  "slug": "ironsource"
+ },
+ "HiBob": {
+  "id": "7586104",
+  "slug": "hibob"
+ },
+ "Check Point": {
+  "id": "2014714",
+  "slug": "checkpoint"
+ },
+ "Outbrain": {
+  "id": "147120",
+  "slug": "outbrain"
+ },
+ "WalkMe": {
+  "id": "2508846",
+  "slug": "walkme"
+ },
+ "Gong": {
+  "id": "59111",
+  "slug": "gong"
+ },
+ "Snyk": {
+  "id": "10043614",
+  "slug": "snyk"
+ },
+ "SentinelOne": {
+  "id": "2886771",
+  "slug": "sentinelone"
+ },
+ "Palo Alto Networks": {
+  "id": "30086",
+  "slug": "palo-alto-networks"
+ },
+ "Logz.io": {
+  "id": "4831888",
+  "slug": "logz-io"
+ },
+ "BigID": {
+  "id": "7594728",
+  "slug": "bigid"
+ },
+ "Orca Security": {
+  "id": "111610590",
+  "slug": "orcasecurity"
+ },
+ "Cato Networks": {
+  "id": "3533853",
+  "slug": "cato-networks"
+ },
+ "SciPlay": {
+  "id": "24317334",
+  "slug": "sciplay"
+ },
+ "Crazy Labs": {
+  "id": "4983171",
+  "slug": "crazy"
+ },
+ "Beach Bum": {
+  "id": "92461318",
+  "slug": "beachbum"
+ },
+ "Own Company": {
+  "id": "31018262",
+  "slug": "owncompany"
+ },
+ "Via Transportation": {
+  "id": "2770100",
+  "slug": "ridewithvia"
+ },
+ "Artlist": {
+  "id": "9295172",
+  "slug": "artlist"
+ },
+ "Guesty": {
+  "id": "3675144",
+  "slug": "guesty"
+ },
+ "Gloat": {
+  "id": "5322109",
+  "slug": "gloat"
+ },
+ "Port": {
+  "id": "5364155",
+  "slug": "port"
+ },
+ "Salto": {
+  "id": "37999",
+  "slug": "salto"
+ },
+ "Bringg": {
+  "id": "3276916",
+  "slug": "bringg"
+ },
+ "Trigo": {
+  "id": "5352018",
+  "slug": "trigo"
+ },
+ "Optibus": {
+  "id": "3023213",
+  "slug": "optibus"
+ },
+ "Overwolf": {
+  "id": "6379441",
+  "slug": "overwolf"
+ },
+ "Riverside.fm": {
+  "id": "37854337",
+  "slug": "riverside-fm"
+ },
+ "Walnut": {
+  "id": "1930289",
+  "slug": "walnut"
+ },
+ "Torq": {
+  "id": "3215927",
+  "slug": "torq"
+ },
+ "Zesty": {
+  "id": "2725426",
+  "slug": "zesty"
+ },
+ "Pecan.ai": {
+  "id": "118474556",
+  "slug": "pecanai"
+ },
+ "BigPanda": {
+  "id": "2598034",
+  "slug": "bigpanda"
+ },
+ "Bizzabo": {
+  "id": "1588586",
+  "slug": "bizzabo"
+ },
+ "Tailor Brands": {
+  "id": "5309961",
+  "slug": "tailor-brands"
+ },
+ "Bookaway": {
+  "id": "18405530",
+  "slug": "bookaway"
+ },
+ "Remilk": {
+  "id": "42351653",
+  "slug": "remilk"
+ },
+ "Immunai": {
+  "id": "53085519",
+  "slug": "immunai"
+ },
+ "Hailo": {
+  "id": "2281765",
+  "slug": "hailo"
+ },
+ "SuperPlay": {
+  "id": "70924854",
+  "slug": "superplay"
+ },
+ "Earnix": {
+  "id": "68265",
+  "slug": "earnix"
+ },
+ "Elementor": {
+  "id": "10682833",
+  "slug": "elementor"
+ },
+ "DealHub": {
+  "id": "24994349",
+  "slug": "dealhub"
+ },
+ "PandoLogic": {
+  "id": "325369",
+  "slug": "pandologic"
+ },
+ "Lightricks": {
+  "id": "2887786",
+  "slug": "lightricks"
+ },
+ "Forter": {
+  "id": "5071248",
+  "slug": "forter"
+ },
+ "MyHeritage": {
+  "id": "167538",
+  "slug": "myheritage"
+ },
+ "Optimove": {
+  "id": "227901",
+  "slug": "optimove"
+ },
+ "Transmit Security": {
+  "id": "10469264",
+  "slug": "transmit-security"
+ },
+ "Innovid": {
+  "id": "733622",
+  "slug": "innovid"
+ },
+ "Axonius": {
+  "id": "18226665",
+  "slug": "axonius"
+ },
+ "LivePerson": {
+  "id": "164748",
+  "slug": "liveperson"
+ },
+ "Cloudinary": {
+  "id": "2725088",
+  "slug": "cloudinary"
+ },
+ "Island": {
+  "id": "1725315",
+  "slug": "island"
+ },
+ "Pyramid Analytics": {
+  "id": "1919217",
+  "slug": "pyramid-analytics"
+ },
+ "vcita": {
+  "id": "1816111",
+  "slug": "vcita"
+ },
+ "SundaySky": {
+  "id": "96089",
+  "slug": "sundaysky"
+ },
+ "IRONSCALES": {
+  "id": "5287647",
+  "slug": "ironscales"
+ },
+ "Foretellix": {
+  "id": "18446686",
+  "slug": "foretellix"
+ },
+ "Perception Point": {
+  "id": "10230855",
+  "slug": "perception-point"
+ },
+ "Demostack": {
+  "id": "71042539",
+  "slug": "demostack"
+ },
+ "SparkBeyond": {
+  "id": "3620726",
+  "slug": "sparkbeyond"
+ },
+ "ARMO": {
+  "id": "653578",
+  "slug": "armo"
+ },
+ "Evinced": {
+  "id": "19104814",
+  "slug": "evinced"
+ },
+ "Reco Labs": {
+  "id": "85129",
+  "slug": "reco"
+ },
+ "Swimm": {
+  "id": "19062164",
+  "slug": "swimm"
+ },
+ "Vicarius": {
+  "id": "10597848",
+  "slug": "vicarius"
+ },
+ "Blink Ops": {
+  "id": "140824066",
+  "slug": "blinkops"
+ },
+ "Skyhawk Security": {
+  "id": "68023139",
+  "slug": "skyhawksecurity"
+ },
+ "Sensibo": {
+  "id": "5168218",
+  "slug": "sensibo"
+ },
+ "Rep AI": {
+  "id": "40855851",
+  "slug": "repai"
+ },
+ "DBmaestro": {
+  "id": "457315",
+  "slug": "dbmaestro"
+ },
+ "Kubiya": {
+  "id": "86714205",
+  "slug": "kubiya"
+ },
+ "Equally AI": {
+  "id": "72077578",
+  "slug": "equally-ai"
+ },
+ "illumex": {
+  "id": "93809705",
+  "slug": "illumex"
+ },
+ "Bright Data": {
+  "id": "11085765",
+  "slug": "brightdata"
+ },
+ "Armis": {
+  "id": "713143",
+  "slug": "armis"
+ },
+ "Deep Instinct": {
+  "id": "12904445",
+  "slug": "deep-instinct"
+ },
+ "Juno Journey": {
+  "id": "12640955",
+  "slug": "junojourney"
+ },
+ "Tomorrow.io": {
+  "id": "10290386",
+  "slug": "tomorrow-io"
+ },
+ "Tonkean": {
+  "id": "6430355",
+  "slug": "tonkean"
+ },
+ "Hello Heart": {
+  "id": "3024029",
+  "slug": "helloheart"
+ },
+ "Cynerio": {
+  "id": "17949764",
+  "slug": "cynerio"
+ },
+ "Guardz": {
+  "id": "81856039",
+  "slug": "guardz"
+ },
+ "CyberArk": {
+  "id": "14551970",
+  "slug": "cyberark"
+ },
+ "Verint": {
+  "id": "3667",
+  "slug": "verint"
+ },
+ "Playtika": {
+  "id": "1919232",
+  "slug": "playtika"
+ },
+ "Cognyte": {
+  "id": "3669",
+  "slug": "cognyte"
+ },
+ "Infinidat": {
+  "id": "2565801",
+  "slug": "infinidat"
+ },
+ "Plarium": {
+  "id": "1949408",
+  "slug": "plarium"
+ },
+ "Sapiens": {
+  "id": "9659",
+  "slug": "sapiens"
+ },
+ "Perion Network": {
+  "id": "26531",
+  "slug": "perion"
+ },
+ "Sisense": {
+  "id": "148828",
+  "slug": "sisense"
+ },
+ "Kaltura": {
+  "id": "92413",
+  "slug": "kaltura"
+ },
+ "Google Israel": {
+  "id": "1441",
+  "slug": "google"
+ },
+ "Microsoft Israel": {
+  "id": "1035",
+  "slug": "microsoft"
+ },
+ "Meta Israel": {
+  "id": "10667",
+  "slug": "meta"
+ },
+ "Apple Israel": {
+  "id": "162479",
+  "slug": "apple"
+ },
+ "Salesforce Israel": {
+  "id": "3185",
+  "slug": "salesforce"
+ },
+ "NVIDIA Israel": {
+  "id": "3608",
+  "slug": "nvidia"
+ },
+ "Zendesk Israel": {
+  "id": "418095",
+  "slug": "zendesk"
+ },
+ "IBM Israel": {
+  "id": "1009",
+  "slug": "ibm"
+ },
+ "Cisco Israel": {
+  "id": "1063",
+  "slug": "cisco"
+ },
+ "PayPal Israel": {
+  "id": "1482",
+  "slug": "paypal"
+ },
+ "Oracle Israel": {
+  "id": "1028",
+  "slug": "oracle"
+ },
+ "Marvell Israel": {
+  "id": "3772",
+  "slug": "marvell"
+ },
+ "General Motors Israel": {
+  "id": "1472",
+  "slug": "general-motors"
+ },
+ "AT&T Israel": {
+  "id": "1704430",
+  "slug": "at-t"
+ },
+ "SAP Israel": {
+  "id": "1115",
+  "slug": "sap"
+ },
+ "Applied Materials Israel": {
+  "id": "2018",
+  "slug": "applied-materials"
  }
 }
