@@ -655,7 +655,7 @@ ISRAELI_COMPANIES = {
         {"name": 'DataRails', "url": 'https://www.datarails.com', "location": 'Tel Aviv', "greenhouse": 'datarails'},
         {"name": 'Liquidity Group', "url": 'https://liquidity.com', "location": 'Tel Aviv'},
         {"name": 'Rapyd', "url": 'https://www.rapyd.net', "location": 'Tel Aviv'},
-        {"name": 'Personetics', "url": 'https://personetics.com', "location": 'Tel Aviv'},
+        {"name": 'Personetics', "url": 'https://personetics.com', "location": 'Tel Aviv', "comeet": ('widget', '83.00A', '38A11B2A9E018C60153C714A9E38A')},
         {"name": 'Capitolis', "url": 'https://www.capitolis.com', "location": 'Tel Aviv', "greenhouse": 'capitolis'},
         {"name": 'FundGuard', "url": 'https://www.fundguard.com', "location": 'Tel Aviv'},
         {"name": 'Mesh (Mesh Payments)', "url": 'https://www.meshpayments.com', "location": 'Tel Aviv'},
@@ -665,7 +665,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Justt', "url": 'https://www.justt.ai', "location": 'Tel Aviv'},
         {"name": 'Unit', "url": 'https://www.unit.co', "location": 'Tel Aviv', "ashby": 'unit'},
         {"name": 'Appcharge', "url": 'https://appcharge.com', "location": 'Tel Aviv'},
-        {"name": 'nSure.ai', "url": 'https://www.nsure.ai', "location": 'Tel Aviv'},
+        {"name": 'nSure.ai', "url": 'https://www.nsure.ai', "location": 'Tel Aviv', "comeet": ('widget', 'A7.007', '7A72DEA1E9CF4E03591F4E7A77A744DF')},
         {"name": 'BioCatch', "url": 'https://www.biocatch.com', "location": 'Tel Aviv', "lever": 'biocatch'},
         {"name": 'ChargeAfter', "url": 'https://chargeafter.com', "location": 'Tel Aviv'},
         {"name": 'Bridgewise', "url": 'https://www.bridgewise.com', "location": 'Tel Aviv', "comeet": ('url', 'bridgewise', 'F9.009')},
@@ -910,7 +910,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Nayax', "url": 'https://www.nayax.com', "location": 'Herzliya', "comeet": ('url', 'nayax', '13.009')},
         {"name": 'Trax Retail', "url": 'https://traxretail.com', "location": 'Tel Aviv'},
         {"name": 'BlueSnap', "url": 'https://www.bluesnap.com', "location": 'Herzliya'},
-        {"name": 'Fabric', "url": 'https://www.getfabric.com', "location": 'Tel Aviv'},
+        {"name": 'Fabric', "url": 'https://www.getfabric.com', "location": 'Tel Aviv', "comeet": ('widget', '52.009', '25996412C8106FBBD152170B0E16259')},
     ],
     '🏥 Pharma & MedTech': [
         {"name": 'Teva Pharmaceuticals', "url": 'https://www.tevapharm.com', "location": 'Tel Aviv (Ramat HaChayal)'},
@@ -971,7 +971,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Placer.ai', "url": 'https://www.placer.ai', "location": 'Ramat Gan'},
         {"name": 'Swapp', "url": 'https://www.swapp.ai', "location": 'Tel Aviv'},
         {"name": 'Lendlord', "url": 'https://lendlord.io', "location": 'Tel Aviv'},
-        {"name": 'Versatile', "url": 'https://www.versatile.ai', "location": 'Tel Aviv'},
+        {"name": 'Versatile', "url": 'https://www.versatile.ai', "location": 'Tel Aviv', "comeet": ('widget', '3A.00A', 'A3A479628E8033223D5C0147428E85C0A')},
     ],
     '⚖️ Legal Tech': [
         {"name": 'LawGeex', "url": 'https://www.lawgeex.com', "location": 'Tel Aviv'},
@@ -979,16 +979,16 @@ ISRAELI_COMPANIES = {
         {"name": 'Chamelio', "url": 'https://www.chamelio.ai', "location": 'Tel Aviv', "ashby": 'chamelio'},
     ],
     '🚗 Mobility & AutoTech': [
-        {"name": 'Fullpath', "he": 'לשעבר AutoLeadStar', "url": 'https://www.fullpath.com', "location": 'Jerusalem'},
+        {"name": 'Fullpath', "he": 'לשעבר AutoLeadStar', "url": 'https://www.fullpath.com', "location": 'Jerusalem', "comeet": ('widget', '54.002', '452159A159A8A4CF61E3E229019EC26E21148')},
         {"name": 'Nexar', "url": 'https://www.nexar.com', "location": 'Tel Aviv'},
         {"name": 'REE Automotive', "url": 'https://www.ree.auto', "location": 'Tel Aviv'},
-        {"name": 'Arbe Robotics', "url": 'https://arberobotics.com', "location": 'Tel Aviv'},
+        {"name": 'Arbe Robotics', "url": 'https://arberobotics.com', "location": 'Tel Aviv', "comeet": ('widget', 'C6.001', '6C12886D821B0414432886144328862F472F47')},
         {"name": 'Ottopia', "url": 'https://www.ottopia.tech', "location": 'Tel Aviv'},
         {"name": 'Ravin AI', "url": 'https://www.ravin.ai', "location": 'Tel Aviv'},
         {"name": 'Gett', "url": 'https://gett.com', "location": 'Tel Aviv'},
     ],
     '🩺 HealthTech & Digital Health': [
-        {"name": 'Intuition Robotics', "url": 'https://www.intuitionrobotics.com', "location": 'Ramat Gan'},
+        {"name": 'Intuition Robotics', "url": 'https://www.intuitionrobotics.com', "location": 'Ramat Gan', "comeet": ('widget', 'B3.00B', '3BB12A7B311A1D77612A7B3121932193EEC')},
         {"name": 'Belong.Life', "url": 'https://belong.life', "location": 'Petah Tikva'},
         {"name": 'Kahun', "url": 'https://www.kahun.com', "location": 'Tel Aviv'},
         {"name": 'K Health', "url": 'https://khealth.com', "location": 'Tel Aviv', "greenhouse": 'khealthcareers'},
@@ -1003,7 +1003,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Theator', "url": 'https://theator.io', "location": 'Tel Aviv'},
     ],
     '🎮 Gaming': [
-        {"name": 'Ilyon Games', "he": 'איליון', "url": 'https://www.ilyon.net', "location": 'Rosh HaAyin'},
+        {"name": 'Ilyon Games', "he": 'איליון', "url": 'https://www.ilyon.net', "location": 'Rosh HaAyin', "comeet": ('widget', '42.00A', '24A9281250DBCDBC928DBC494149A928')},
         {"name": 'Tangelo Games', "url": 'https://tangelogames.com', "location": 'Tel Aviv'},
         {"name": 'NeoGames', "url": 'https://www.neogames.com', "location": 'Tel Aviv'},
         {"name": 'StreamElements', "url": 'https://streamelements.com', "location": 'Tel Aviv'},
@@ -1079,7 +1079,7 @@ ISRAELI_COMPANIES = {
         {"name": 'Certora', "url": 'https://www.certora.com', "location": 'Tel Aviv'},
         {"name": 'Blockaid', "url": 'https://www.blockaid.io', "location": 'Tel Aviv', "comeet": ('url', 'blockaid', '69.00B')},
         {"name": 'Fordefi', "url": 'https://www.fordefi.com', "location": 'Tel Aviv'},
-        {"name": 'Chaos Labs', "url": 'https://chaoslabs.xyz', "location": 'Tel Aviv'},
+        {"name": 'Chaos Labs', "url": 'https://chaoslabs.xyz', "location": 'Tel Aviv', "comeet": ('widget', 'E8.007', '8E7356A4738239C11CE11CE02C834738501F')},
     ],
 }
 
