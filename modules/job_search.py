@@ -44,6 +44,7 @@ SOURCE_COLORS = {
     "GotFriends": "#0ea5e9",
     "Nisha":      "#14b8a6",
     "Manpower":   "#e11d48",
+    "Experis":    "#9f1239",
     "IAI":        "#1d4ed8",
     "VC Portfolio": "#be185d",
     "Comeet":     "#f97316",
@@ -224,7 +225,7 @@ def _save_first_seen(data: dict) -> None:
 
 _SOURCE_PRIORITY = {name: i for i, name in enumerate([
     "Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable",
-    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn", "HireMe", "GotFriends", "Nisha", "Manpower", "IAI", "VC Portfolio",
+    "BambooHR", "AllJobs", "JobMaster", "Drushim", "Adam Total", "LinkedIn", "HireMe", "GotFriends", "Nisha", "Manpower", "Experis", "IAI", "VC Portfolio",
 ])}
 
 
@@ -280,7 +281,7 @@ def _company_key(name: str) -> str:
 
 # Recruitment agencies hide the client: "Data Analyst בחברת סטארט-אפ" on their own site is
 # "Data Analyst" when the same agency re-posts it on LinkedIn or AllJobs.
-_AGENCY_KEYS = {"gotfriends", "nisha", "נישה", "גוטפרנדס", "manpower", "מנפאואר"}
+_AGENCY_KEYS = {"gotfriends", "nisha", "נישה", "גוטפרנדס", "manpower", "מנפאואר", "experis", "אקספריס"}
 _CLIENT_DESCRIPTOR = re.compile(r"\s+ב(?:חברת|חברה|חברות|ארגון|בנק|קבוצת|סטארט|סטרטאפ|מוסד|עסק)\S*.*$")
 
 
@@ -1740,7 +1741,7 @@ def _fetch_workable(query: str, location: str = "Israel") -> list[dict]:
         return []
 
 
-ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha", "Manpower", "IAI", "VC Portfolio"]
+ALL_SOURCES = ["Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday", "Amazon", "Workable", "Adam Total", "BambooHR", "LinkedIn", "AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha", "Manpower", "Experis", "IAI", "VC Portfolio"]
 # Nisha is selectable but off by default: its listings are mostly controller / engineering roles.
 DEFAULT_SOURCES = [x for x in ALL_SOURCES if x != "Nisha"]
 
@@ -1827,11 +1828,14 @@ def _fetch_gotfriends() -> list[dict]:
         return []
 
 
-# ── Manpower Israel ───────────────────────────────────────────────────────────
-# The careers site is a Next.js front end on a public WPGraphQL endpoint; the whole board
-# (~1,000 jobs, many never advertised on the job boards) comes back 100 per page with full
-# descriptions. The client is hidden, so Manpower is the company, as with the other agencies.
-_MANPOWER_GRAPHQL = "https://manpowercontent.manpower.co.il/graphql"
+# ── Manpower Israel and Experis (ManpowerGroup) ──────────────────────────────
+# Both careers sites are Next.js front ends on a public WPGraphQL endpoint; the whole board
+# (~1,000 jobs at Manpower, many never advertised on the job boards) comes back 100 per page
+# with full descriptions. The client is hidden, so the agency is the company, as with the others.
+_MANPOWERGROUP_SITES = {
+    "Manpower": ("https://manpowercontent.manpower.co.il/graphql", "https://www.manpower.co.il/job/", "mp"),
+    "Experis": ("https://experiscontent.experis.co.il/graphql", "https://experis.co.il/job/", "ex"),
+}
 _MANPOWER_QUERY = (
     "query S($where: RootQueryToJobConnectionWhereArgs){allJob(where:$where){"
     "nodes{title jobFields{jobcode jobdescription} jobAreas{nodes{name}}} "
@@ -1840,11 +1844,13 @@ _MANPOWER_QUERY = (
 
 
 @st.cache_data(ttl=JOB_SEARCH_CACHE_TTL, show_spinner=False)
-def _fetch_manpower() -> list[dict]:
+def _fetch_manpowergroup(name: str) -> list[dict]:
+    endpoint, job_url, prefix = _MANPOWERGROUP_SITES[name]
+
     def page(offset: int) -> dict:
         try:
             r = requests.post(
-                _MANPOWER_GRAPHQL, headers=HEADERS, timeout=40,
+                endpoint, headers=HEADERS, timeout=40,
                 json={"query": _MANPOWER_QUERY, "variables": {"where": {"offsetPagination": {"offset": offset, "size": 100}}}},
             )
             return (r.json().get("data") or {}).get("allJob") or {} if r.status_code == 200 else {}
@@ -1865,12 +1871,12 @@ def _fetch_manpower() -> list[dict]:
             continue
         seen.add(code)
         out.append({
-            "id": f"mp_{code}",
+            "id": f"{prefix}_{code}",
             "title": title,
-            "company": "Manpower",
+            "company": name,
             "location": ", ".join(a["name"] for a in (n.get("jobAreas") or {}).get("nodes") or []),
-            "source": "Manpower",
-            "url": f"https://www.manpower.co.il/job/{code}",
+            "source": name,
+            "url": f"{job_url}{code}",
             "description": _strip_html(f.get("jobdescription") or "")[:3000],
             "date": "",  # the board exposes no posted date
         })
@@ -1990,8 +1996,7 @@ def search_jobs(
         fetch_tasks.append(_fetch_gotfriends)
     if "Nisha" in sources:
         fetch_tasks.append(_fetch_nisha)
-    if "Manpower" in sources:
-        fetch_tasks.append(_fetch_manpower)
+    fetch_tasks += [lambda n=n: _fetch_manpowergroup(n) for n in _MANPOWERGROUP_SITES if n in sources]
     if "Workday" in sources:
         fetch_tasks += [lambda t=t, w=w, s=s, c=c: _fetch_workday(t, w, s, c) for t, w, s, c in WORKDAY_BOARDS]
     li_tasks: list = []
@@ -2408,7 +2413,7 @@ _SITE_TYPES = {
     "company": ("אתר קריירה של החברה", "Company career site",
                 {"Greenhouse", "Lever", "SmartRecruiters", "Comeet", "Ashby", "Workday",
                  "Workable", "BambooHR", "Adam Total", "Amazon", "Career Page", "IAI"}),
-    "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha", "Manpower"}),
+    "il_board": ("לוח משרות ישראלי", "Israeli job board", {"AllJobs", "Drushim", "JobMaster", "HireMe", "GotFriends", "Nisha", "Manpower", "Experis"}),
     "network": ("רשת מקצועית", "Professional network", {"LinkedIn", "VC Portfolio"}),
 }
 
