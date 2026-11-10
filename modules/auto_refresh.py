@@ -20,7 +20,7 @@ RESULTS_PATH = os.path.join(DATA_DIR, "last_results.json")
 SEEN_PATH = os.path.join(DATA_DIR, "seen_job_ids.json")
 RUNNING_FLAG = os.path.join(DATA_DIR, "refresh_running.flag")
 
-REFRESH_EVERY_H = 6
+REFRESH_EVERY_H = 3
 STARTUP_DELAY_S = 90
 CHECK_EVERY_S = 600
 MAX_SEEN = 20000
@@ -140,6 +140,11 @@ def refresh_now() -> int:
             j["match"] = js.score_job(j, profile)
         jobs.sort(key=js._freshness_key, reverse=True)
         save_results(jobs, auto=True)
+        try:
+            from modules import notify
+            notify.send_digest(jobs, profile)
+        except Exception:
+            pass          # a mail problem must never cost the refresh
         return len(jobs)
     finally:
         try:

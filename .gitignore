@@ -43,3 +43,6 @@ data/browser_profile/
 # Other people's profiles and generated boards
 data/profiles/
 dist/
+
+data/notified_keys.json
+data/notify_log.txt
