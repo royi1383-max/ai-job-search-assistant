@@ -127,6 +127,9 @@ def refresh_now() -> int:
     """Run the saved search and store the result. Returns the number of jobs."""
     if not _run_lock.acquire(blocking=False):
         return 0
+    if is_running():        # another process (the scheduled task or the server) is mid-refresh
+        _run_lock.release()
+        return 0
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         open(RUNNING_FLAG, "w").close()

@@ -94,6 +94,13 @@ def send_digest(jobs: list[dict], profile: dict) -> int:
     password = os.environ.get("JOBAI_SMTP_PASSWORD", "").strip()
     if not user or not password:
         return 0
+    if not os.path.exists(NOTIFIED_PATH):
+        # first run: everything on the board today is "already seen"; mail only what appears from now on
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(NOTIFIED_PATH, "w", encoding="utf-8") as f:
+            json.dump([_key(j) for j in jobs][-MAX_REMEMBERED:], f)
+        _log(f"first run: {len(jobs)} current jobs marked as seen, nothing sent")
+        return 0
     picked = pick_jobs(jobs, profile)
     if not picked:
         return 0
