@@ -1,4 +1,4 @@
-# Secrets
+﻿# Secrets
 .env
 
 # Python
@@ -46,3 +46,12 @@ dist/
 
 data/notified_keys.json
 data/notify_log.txt
+
+# Local working files and personal exports (never public)
+_UL*
+*.xlsx
+untested*.txt
+start_server.bat
+graphify-out/
+.claude/
+CLAUDE.md
